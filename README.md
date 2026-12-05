@@ -1,4 +1,5 @@
 # android-sun-and-moon-app
+link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2FVgObIyZA65FLIzv0U8C
 # 6 DEC 2026: 
 # 4 DEC 2026: ADDED LIGHT POLLUTION METRICS
 # 3 DEC 2026: ADDED
