@@ -1,13 +1,23 @@
 # android-sun-and-moon-app
 this app is meant for android. there is no support for ios devices.
 link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2FVgObIyZA65FLIzv0U8C
+
+
+
+# 9 DEC 2026:
+1. integration of open-meteo API for physics related calculations. (surface_pressure, temperaturem, air-quality, marine data, uv-index)
+# 8 DEC 2026:
+1. adding all solar system planets positions and directions relative to the observer
+# 7 DEC 2026:
+1 . adding all solar system planets positions and directions relative to the observer
 # 6 DEC 2026: 
 1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load)
+2. removed redundant code (jd_apparent)
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
-3. version 1.2.1 apk is uploaded to drive (V010200.apk)
-4. depreciate unused de440.eph (de440.bsp equivalent) in apk build
+3. version 1.2.0 apk is uploaded to drive (V010200.apk)
+4. depreciate unused de440.eph (de440.bsp equivalent) in apk build (1.2.1 apk is uploaded)
 
 # 4 DEC 2026: ADDED LIGHT POLLUTION METRICS
 1. added country borders (land, maritime, etc)
