@@ -15,8 +15,9 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 3. fixed gradle building errors
 # 2 DEC 2026: 
 1. ADDED LIGHT QUALITY (via aerosol optical and ozone column)
-# 1 DEC 2026: resolved bug fixes:
-1. wrong offset calculating wrong lunar positions.
+# 1 DEC 2026: 
+1. resolved bug fix regarding inaccurate and incorrect variables + algo calculating wrong TT (live moon) and sun positions
+2. algorithm now uses all 60 terms of Meeus algorithem
 2. lunar rise/set not able to be found and outputting wrong timings/timing of the following/previous day
 3. wrong function calls
 # 21 DEC 2025: ADDED MOONRISE, MOONSET
