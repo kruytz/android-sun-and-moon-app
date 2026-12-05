@@ -11,6 +11,8 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 3. cities are changed from hardcoded to being netowkr-called
 # 3 DEC 2026: ADDED
 1. added map showing light pollution and sky radiance distribution
+2. added map orientation lock and lock map to north button
+3. fixed gradle building errors
 # 2 DEC 2026: 
 1. ADDED LIGHT QUALITY (via aerosol optical and ozone column)
 # 1 DEC 2026: resolved bug fixes:
