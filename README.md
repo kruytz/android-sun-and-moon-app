@@ -5,6 +5,8 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
+3. version 1.2.0 apk is uploaded to drive (V010200.apk)
+
 # 4 DEC 2026: ADDED LIGHT POLLUTION METRICS
 1. added country borders (land, maritime, etc)
 2. added supermoon, micromoon, moon phase, moon age, moon calendar
@@ -13,6 +15,8 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 1. added map showing light pollution and sky radiance distribution
 2. added map orientation lock and lock map to north button
 3. fixed gradle building errors
+4. version 1.1.0 apk is uploaded to drive (V010100.apk)
+
 # 2 DEC 2026: 
 1. ADDED LIGHT QUALITY (via aerosol optical and ozone column)
 2. made golden hour and blue hour observation timings for users
