@@ -1,4 +1,5 @@
 # android-sun-and-moon-app
+this app is meant for android. there is no support for ios devices.
 link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2FVgObIyZA65FLIzv0U8C
 # 6 DEC 2026: 
 1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load)
