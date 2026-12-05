@@ -7,6 +7,7 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
 3. version 1.2.0 apk is uploaded to drive (V010200.apk)
+4. depreciate unused de440.eph (de440.bsp equivalent) in apk build
 
 # 4 DEC 2026: ADDED LIGHT POLLUTION METRICS
 1. added country borders (land, maritime, etc)
