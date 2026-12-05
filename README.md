@@ -7,14 +7,17 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 # 9 DEC 2026:
 1. integration of open-meteo API for physics related calculations. (surface_pressure, temperaturem, air-quality, marine data, uv-index)
 # 8 DEC 2026:
-1. adding all solar system planets positions and directions relative to the observer
+1. -- 
 # 7 DEC 2026:
-1 . adding all solar system planets positions and directions relative to the observer
+1 . -- 
 # 6 DEC 2026: 
 1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load) [000000 hrs]
-2. change approved and pipeline recoded [065000 hrs], apk build (v2.0.0 apk, apk is uploaded)
+2. change approved and pipeline recoded [065000 hrs], apk build
 4. bug fixes:  removed redundant code (jd_apparent)
-5. 
+5. adding all solar system planets positions and directions relative to the observer (v2.0.0 apk, apk is uploaded)
+6. reviewing adding planet visibility equations (yallop) [074000 hrs]
+7. added plaNet visibility equations (yallop) [074000 hrs]
+
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
@@ -24,7 +27,7 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 # 4 DEC 2026: ADDED LIGHT POLLUTION METRICS
 1. added country borders (land, maritime, etc)
 2. added supermoon, micromoon, moon phase, moon age, moon calendar
-3. cities are changed from hardcoded to being netowkr-called
+3. cities are changed from hardcoded to being network-called
 # 3 DEC 2026: ADDED
 1. added map showing light pollution and sky radiance distribution
 2. added map orientation lock and lock map to north button
