@@ -15,7 +15,8 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 3. fixed gradle building errors
 # 2 DEC 2026: 
 1. ADDED LIGHT QUALITY (via aerosol optical and ozone column)
-2. made golden hour and blue hour observation timings for users 
+2. made golden hour and blue hour observation timings for users
+3. version 1.0.0 apk is uploaded to drive (V010000.apk)
 # 1 DEC 2026: 
 1. resolved bug fix regarding inaccurate and incorrect variables + algo calculating wrong TT (live moon) and sun positions
 2. algorithm now uses all 60 terms of Meeus algorithem
