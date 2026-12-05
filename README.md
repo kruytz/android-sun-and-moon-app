@@ -1,9 +1,18 @@
 # android-sun-and-moon-app
 link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2FVgObIyZA65FLIzv0U8C
 # 6 DEC 2026: 
+1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load)
+# 5 DEC 2026: 
+1. upgraded dependencies to most recent compatible versions
+2. changed zoom buttons to zoom sliders (1 to 500km)
 # 4 DEC 2026: ADDED LIGHT POLLUTION METRICS
+1. added country borders (land, maritime, etc)
+2. added supermoon, micromoon, moon phase, moon age, moon calendar
+3. cities are changed from hardcoded to being netowkr-called
 # 3 DEC 2026: ADDED
-# 2 DEC 2026: ADDED LIGHT QUALITY (via aerosol optical and ozone column)
+1. added map showing light pollution and sky radiance distribution
+# 2 DEC 2026: 
+1. ADDED LIGHT QUALITY (via aerosol optical and ozone column)
 # 1 DEC 2026: resolved bug fixes:
 1. wrong offset calculating wrong lunar positions.
 2. lunar rise/set not able to be found and outputting wrong timings/timing of the following/previous day
