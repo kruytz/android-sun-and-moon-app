@@ -11,8 +11,10 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 # 7 DEC 2026:
 1 . adding all solar system planets positions and directions relative to the observer
 # 6 DEC 2026: 
-1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load)
-2. removed redundant code (jd_apparent)
+1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load) [000000 hrs]
+2. change approved and pipeline recoded [065000 hrs], apk build (v2.0.0 apk, apk is uploaded)
+4. bug fixes:  removed redundant code (jd_apparent)
+5. 
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
