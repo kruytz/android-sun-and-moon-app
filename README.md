@@ -48,7 +48,25 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 3. wrong function calls
 
 -----
+Full 5-File Progression at a Glance
 
+  - text/plain #1 → #2: Dead-code cleanup + restored live Solar Alt/Az cards to
+    the UI.
+  - text/plain #2 → backup3.txt: Added Almanac/Geometric modes, hardened
+    _solveEvent, added millisecond precision, added Alt/Temp cards, and
+    introduced initial Lunar physics calls.
+  - backup3.txt → backup4.txt: Refactored into a 2-page PageView (SOLAR
+    ASTROMETRY / LUNAR ASTROMETRY), added Moon UI + compass directions, upgraded
+    Moon math to 60/28/39-term ELP-2000-82, passed real Sun RA/Dec, and stubbed
+    _calculateLunarEvents / _refineMoonEvent.
+  - backup4.txt → backup5.txt: Fixed compile/logic bugs in
+    _calcGeocentricMoonPosition (jdTT → jd), _refineMoonEvent (midUTC/mid,
+    variable shadowing, Almanac overrides, Geometric toggle), and
+    _calculateLunarEvents (closing brace, Almanac overrides), leaving only the
+    Moonrise/Moonset horizon-crossing loop unfinished.
+
+backup3.txt → backup4.txt: Refactored into a 2-page PageView (SOLAR ASTROMETRY / LUNAR ASTROMETRY), added Moon UI + compass directions, upgraded Moon math to 60/28/39-term ELP-2000-82, passed real Sun RA/Dec, and stubbed _calculateLunarEvents / _refineMoonEvent.
+backup4.txt → backup5.txt: Fixed compile/logic bugs in _calcGeocentricMoonPosition (jdTT → jd), _refineMoonEvent (midUTC/mid, variable shadowing, Almanac overrides, Geometric toggle), and _calculateLunarEvents (closing brace, Almanac overrides), leaving only the Moonrise/Moonset horizon-crossing loop unfinished.
 # 20 DEC 2025:
 transforming the app from a Sun-only dashboard with
 stubbed Moon state into a two-page Solar/Lunar astrometry app with a full
@@ -165,54 +183,83 @@ Insignificant Changes
     the 4-minute lag by accounting for Solar Evection and Variation and removing
     some inline comments).
 # 19 DEC 2025:
-1. text/plain #1 → text/plain #2
 Significant Changes
-Surfaced Live Solar Position in UI: Added a second header row in build() displaying CURRENT ALT (_currentAltitude) and CURRENT AZ (_currentAzimuth) formatted to 2 decimal places. (In File #1, these were computed every second by _clockTimer but never rendered.)
-Removed Unused Legacy Solver: Subtracted _solveNewtonRaphsonSunset(...), which had been superseded by _solveEvent(...).
+
+  - Surfaced Live Solar Position in UI: Added a second header row in build()
+    displaying CURRENT ALT (_currentAltitude) and CURRENT AZ (_currentAzimuth)
+    formatted to 2 decimal places. (In File #1, these were computed every second
+    by _clockTimer but never rendered.)
+  - Removed Unused Legacy Solver: Subtracted _solveNewtonRaphsonSunset(...),
+    which had been superseded by _solveEvent(...).
+
 Insignificant / Cleanup Changes
-Fixed Duplicate Code:
-Removed the duplicate _physics = PhysicsEngine(); line in initState().
-Removed the duplicate @override annotation above Widget build(BuildContext context).
-Removed Unused UI Helpers: Subtracted _buildDataCard(...) and _buildTimeColumn(...) (note: _buildTimeColumn is later re-introduced in backup4.txt for Moonrise/Moonset).
-Code Reorganization & Comments:
-Moved _fmt and _getColorFromLabel from the middle of the file down into // --- UI HELPERS ---.
-Grouped _degToRad, _radToDeg, _calcJulianDate, _julianToDateTime, _calcTopocentricPosition, and _calcHighPrecisionSunPosition under // --- MATHEMATICAL HELPERS ---.
-Stripped out lengthy explanatory comments in _runSunsetSolver, _calcJulianDate, _calcTopocentricPosition, _calcHighPrecisionSunPosition, and build(), and added notes explaining that _currentAltitude/_currentAzimuth were wired back into the UI.
+
+  - Fixed Duplicate Code:
+      - Removed the duplicate _physics = PhysicsEngine(); line in initState().
+      - Removed the duplicate @override annotation above Widget
+        build(BuildContext context).
+  - Removed Unused UI Helpers: Subtracted _buildDataCard(...) and
+    _buildTimeColumn(...) (note: _buildTimeColumn is later re-introduced in
+    backup4.txt for Moonrise/Moonset).
+  - Code Reorganization & Comments:
+      - Moved _fmt and _getColorFromLabel from the middle of the file down into
+        // --- UI HELPERS ---.
+      - Grouped _degToRad, _radToDeg, _calcJulianDate, _julianToDateTime,
+        _calcTopocentricPosition, and _calcHighPrecisionSunPosition under // ---
+        MATHEMATICAL HELPERS ---.
+      - Stripped out lengthy explanatory comments in _runSunsetSolver,
+        _calcJulianDate, _calcTopocentricPosition,
+        _calcHighPrecisionSunPosition, and build(), and added notes explaining
+        that _currentAltitude/_currentAzimuth were wired back into the UI.
+
 2. text/plain #2 → backup3.txt (Bridge to Earlier Summary)
+
 Significant Additions
-Almanac & Geometric Calculation Modes:
-Added _useAlmanacMode and _showGeometric booleans along with two SwitchListTile toggles in the UI.
-Almanac mode forces sea-level standard conditions (alt = 0.0, p = 1013.25, temp = 15.0).
-Geometric mode (and deep twilight 
-<
-−
-2.0
-∘
-<−2.0 
-∘
- 
-) bypasses C++ atmospheric refraction and solves for the Sun's center (0.0°) instead of the upper limb.
-Upgraded _solveEvent Numerical Solver:
-Increased max iterations (15 → 20) and tightened convergence tolerance (0.0005 → 0.000005).
-Added offline default fallbacks (1013.25 hPa, 15.0 °C), clamped step size dt to [-0.2, 0.2], and constrained roots to [jdStart - 0.25, jdStart + 0.25] (returning null if out of bounds or near-zero derivative).
-Updated _runSunsetSolver to safely null-check _solveEvent results instead of force-unwrapping (!).
-Initial Lunar Physics Integration:
-Added _moonAltitude, _moonAzimuth, _moonDistance, _moonPhase, _moonPhaseAngle, _moonRefraction, plus unused PageController state (_pageController, _currentPage).
-Updated _calcRealTimeSolarState to invoke _physics.getLunarData(...) using a basic Meeus/ELP _calcGeocentricMoonPosition helper (accidentally nested inside _solveEvent in backup3.txt, and passed 0.0, 0.0 placeholders for Sun RA/Dec).
-Sub-Second Date Precision: Updated _julianToDateTime to compute and include milliseconds.
-Reactive Weather Refresh: Updated _fetchAtmosphereData to immediately re-run _runSunsetSolver() on both API success and offline fallback.
-Expanded Sensor Header: Added ALTITUDE (m) and TEMP (°C) cards to the top grid.
+
+  - Almanac & Geometric Calculation Modes:
+      - Added _useAlmanacMode and _showGeometric booleans along with two
+        SwitchListTile toggles in the UI.
+      - Almanac mode forces sea-level standard conditions (alt = 0.0, p
+        = 1013.25, temp = 15.0).
+      - Geometric mode (and deep twilight < -2.0^\circ) bypasses C++ atmospheric
+        refraction and solves for the Sun's center (0.0°) instead of the upper
+        limb.
+  - Upgraded _solveEvent Numerical Solver:
+      - Increased max iterations (15 → 20) and tightened convergence tolerance
+        (0.0005 → 0.000005).
+      - Added offline default fallbacks (1013.25 hPa, 15.0 °C), clamped step
+        size dt to [-0.2, 0.2], and constrained roots to [jdStart - 0.25,
+        jdStart + 0.25] (returning null if out of bounds or near-zero
+        derivative).
+      - Updated _runSunsetSolver to safely null-check _solveEvent results
+        instead of force-unwrapping (!).
+  - Initial Lunar Physics Integration:
+      - Added _moonAltitude, _moonAzimuth, _moonDistance, _moonPhase,
+        _moonPhaseAngle, _moonRefraction, plus unused PageController state
+        (_pageController, _currentPage).
+      - Updated _calcRealTimeSolarState to invoke _physics.getLunarData(...)
+        using a basic Meeus/ELP _calcGeocentricMoonPosition helper (accidentally
+        nested inside _solveEvent in backup3.txt, and passed 0.0, 0.0
+        placeholders for Sun RA/Dec).
+  - Sub-Second Date Precision: Updated _julianToDateTime to compute and include
+    milliseconds.
+  - Reactive Weather Refresh: Updated _fetchAtmosphereData to immediately re-run
+    _runSunsetSolver() on both API success and offline fallback.
+  - Expanded Sensor Header: Added ALTITUDE (m) and TEMP (°C) cards to the top
+    grid.
+
 Insignificant Changes
-Display Precision & Labels:
-Renamed CURRENT AZ / CURRENT ALT to SOLAR AZIMUTH / SOLAR ALTITUDE and increased precision from 2 to 4 decimals.
-Increased Lat/Lon precision (5 → 6 decimals) and Pressure (0 → 2 decimals).
-Renamed AppBar title from "MULTI-SPECTRAL ASTROMETRY" to "Astrometry Data".
-Updated status strings ("High Precision Multi-Spectral Solution" → "Multi-Spectral Solution Active", "Offline Spectral Est." → "Offline Mode").
-Full 5-File Progression at a Glance
-text/plain #1 → #2: Dead-code cleanup + restored live Solar Alt/Az cards to the UI.
-text/plain #2 → backup3.txt: Added Almanac/Geometric modes, hardened _solveEvent, added millisecond precision, added Alt/Temp cards, and introduced initial Lunar physics calls.
-backup3.txt → backup4.txt: Refactored into a 2-page PageView (SOLAR ASTROMETRY / LUNAR ASTROMETRY), added Moon UI + compass directions, upgraded Moon math to 60/28/39-term ELP-2000-82, passed real Sun RA/Dec, and stubbed _calculateLunarEvents / _refineMoonEvent.
-backup4.txt → backup5.txt: Fixed compile/logic bugs in _calcGeocentricMoonPosition (jdTT → jd), _refineMoonEvent (midUTC/mid, variable shadowing, Almanac overrides, Geometric toggle), and _calculateLunarEvents (closing brace, Almanac overrides), leaving only the Moonrise/Moonset horizon-crossing loop unfinished.
+
+  - Display Precision & Labels:
+      - Renamed CURRENT AZ / CURRENT ALT to SOLAR AZIMUTH / SOLAR ALTITUDE and
+        increased precision from 2 to 4 decimals.
+      - Increased Lat/Lon precision (5 → 6 decimals) and Pressure (0 → 2
+        decimals).
+      - Renamed AppBar title from "MULTI-SPECTRAL ASTROMETRY" to "Astrometry
+        Data".
+      - Updated status strings ("High Precision Multi-Spectral Solution" →
+        "Multi-Spectral Solution Active", "Offline Spectral Est." → "Offline
+        Mode").
 # 13 DEC 2025: ADDED SUNRISE/SUNSET FOR COLOUR WAVELENGTHS. ADDED OPTION TO SWITCH BETWEEN ALMANAC AND RAY-TRACING MODE
 # 10 DEC 2025: ADDED SUNRISE, SUNSET
 # 25 NOV 2025: ADDED PERMISSIONS TO CALL LAT, LON, ALT, local PSI, local TEMP
