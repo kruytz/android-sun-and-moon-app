@@ -17,9 +17,10 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 5. adding all solar system planets positions and directions relative to the observer (v2.0.0 apk, apk is uploaded)
 6. reviewing adding planet visibility equations (yallop) [074000 hrs]
 7. added plaNet visibility equations (yallop) [074000 hrs]
-8. changed default app icon
-9. removed depreciated unused EOP.txt once used for GMST [102800 hrs]
-10. 
+8. v2.1.1 from 113000 hrs onwards set to release at 200000 hrs 6 DEC 2026 
+9. changed default app icon [102500 hrs]
+10. removed depreciated unused EOP.txt once used for GMST [102800 hrs]
+11. bug fixes [1140 hrs]
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
