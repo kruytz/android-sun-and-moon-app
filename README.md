@@ -25,8 +25,8 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 **v2.1.1 will not be uploaded (redundant version), next upload is v2.2.0**
 11. reviewing addition of open-meteo 10-variable API calls every 15 seconds / on refresh by user (rate limited to once every 10 seconds). Intended for further refinement of physics logic and related calculations. (e.g. surface_pressure, temperaturem, air-quality, marine data, uv-index etc.) [1052hrs]
 12. reviewing to add UV index tab
-13. bullet points 11 and 12 have been implemented [1808 hrs]
-14. [1930 hrs] bug fixes for entire project before v2.2.0 release:
+13. bullet points 11 and 12 have been implemented [1808 hrs], open-meteo call interval increased from 10.5s to 15s.
+14. [2240 hrs] bug fixes for entire project before v2.2.0 release:
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
