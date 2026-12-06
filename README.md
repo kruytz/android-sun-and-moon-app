@@ -5,22 +5,27 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # 9 DEC 2026:
-1. integration of open-meteo API for physics related calculations. (surface_pressure, temperaturem, air-quality, marine data, uv-index)
+1.
 # 8 DEC 2026:
-1. -- 
+1. reviewing integration of real-world, updated, light pollution data into the map
 # 7 DEC 2026:
-1 . -- 
+1 . reviewing integration of OSM (open street map) into map (reminder to get all types country borders)
 # 6 DEC 2026: 
 1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load) [000000 hrs]
 2. change approved and pipeline recoded [065000 hrs], apk build
 4. bug fixes:  removed redundant code (jd_apparent)
 5. adding all solar system planets positions and directions relative to the observer (v2.0.0 apk, apk is uploaded)
 6. reviewing adding planet visibility equations (yallop) [074000 hrs]
-7. added plaNet visibility equations (yallop) [074000 hrs]
+7. added planet visibility equations (yallop) [074000 hrs]
 8. v2.1.1 from 113000 hrs onwards set to release at 200000 hrs 6 DEC 2026 
 9. changed default app icon [102500 hrs]
 10. removed depreciated unused EOP.txt once used for GMST [102800 hrs]
-11. bug fixes [1140 hrs]
+**v2.1.1 will not be uploaded (redundant version), next upload is v2.2.0**
+
+
+11. # reviewing addition of open-meteo 10-variable API calls every 15 seconds / on refresh by user (rate limited to once every 10 seconds). Intended for further refinement of physics logic and related calculations. (e.g. surface_pressure, temperaturem, air-quality, marine data, uv-index etc.) [1052hrs]
+12. # reviewing to add UV index tab
+13. [1930 hrs] bug fixes for entire project before v2.2.0 release:
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
