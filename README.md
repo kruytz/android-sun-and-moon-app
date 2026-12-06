@@ -1,6 +1,6 @@
 # android-sun-and-moon-app
 this app is meant for android. there is no support for ios devices.
-link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2FVgObIyZA65FLIzv0U8C
+link to apk app install (all versions are arms64, v8a): https://drive.google.com/drive/folders/1ugfMK5OrZvX2FVgObIyZA65FLIzv0U8C
 
 
 
@@ -17,7 +17,9 @@ link to app install (.apk): https://drive.google.com/drive/folders/1ugfMK5OrZvX2
 5. adding all solar system planets positions and directions relative to the observer (v2.0.0 apk, apk is uploaded)
 6. reviewing adding planet visibility equations (yallop) [074000 hrs]
 7. added plaNet visibility equations (yallop) [074000 hrs]
-
+8. changed default app icon
+9. removed depreciated unused EOP.txt once used for GMST [102800 hrs]
+10. 
 # 5 DEC 2026: 
 1. upgraded dependencies to most recent compatible versions
 2. changed zoom buttons to zoom sliders (1 to 500km)
