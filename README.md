@@ -6,6 +6,40 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 # 9 DEC 2026:
 1. reviewing integration of real-world, updated, light pollution data into the map
+
+
+Here are ideas that build on what your app already does (precise Sun and Moon positions, ray-traced refraction, live weather, maps and paths), roughly in order of how well they fit.
+
+**Big wins for a precision app**
+
+- **Terrain-aware sunrise and sunset.** Right now the horizon is flat sea level plus dip. If you load elevation data (free Copernicus or SRTM tiles, which you could cache offline the way you do map tiles), you can trace the real skyline in every direction. Then the app can show when the Sun actually clears the mountain, not just the theoretical horizon. In valleys or near hills that's often 10–40 minutes different, and few apps do it well.
+- **Time slider ("what will it look like at…").** This is a scrubber to move to any date and time, so you can see Sun and Moon positions, light quality, sky darkness and the direction lines on the map at that moment. Your solvers already take any Julian Date, so it's mostly UI work.
+- **Line-up planner for photographers.** Pick a landmark on the street map, and the app finds the dates and times when the Sun or Moon rises or sets behind it from where you stand. It would combine your geodesy (distance and bearing), the event azimuths and the Moon's altitude. It's the most-loved feature in apps like PhotoPills.
+
+**Sky events**
+
+- **Eclipses.** You could add local circumstances for solar and lunar eclipses: contact times, how much is covered, and the Sun's altitude during it. You already have DE442s, so the accuracy would be excellent. There's a total solar eclipse on 2 August 2027 (Spain, North Africa and the Middle East), which makes this timely.
+- **Milky Way and dark-sky planner.** This would show when the galactic core is above the horizon during astronomical darkness, with no Moon and low cloud, combined with your light-pollution level. It gives one "best night this week" score.
+- **Meteor showers.** A calendar with each shower's peak, the radiant's altitude tonight and how much moonlight will interfere.
+- **Satellite and ISS passes.** You'd use free orbit data from CelesTrak and a standard orbit-prediction algorithm (SGP4). The app can also tell when a pass is sunlit and visible against a dark sky, which your sky model already supports.
+
+**Features unique to your refraction model**
+
+- **Green flash and mirage chance.** You already feed the near-ground temperature gradient into the ray tracer. Strong temperature inversions over the sea make green flashes and distorted "Omega" sunsets more likely, so you could show a simple likelihood rating. Almost no app offers this.
+- **Sunrise and sunset along a trip.** Using your A-to-B path and an expected speed or arrival time, the app would show where you'll be at sunset and what time it will happen there. That's useful for drives, ferries and flights.
+
+**Convenience**
+
+- **Alerts.** Examples: "golden hour starts in 20 min", "moonrise in 10 min", and "clear dark sky tonight". These would need careful handling in the background so they don't drain the battery you just saved.
+- **Home-screen widget.** Next sunrise or sunset, the Moon phase, and the UV index.
+- **Calendar export.** Add the week's golden hours, moonrises or eclipses to the phone's calendar.
+- **Year view.** Day length through the year, the Sun's path diagram, and the "figure of eight" the Sun traces over a year (the analemma) for your location.
+
+If I had to pick three, I'd go with terrain-aware sunrise and sunset, the time slider and the line-up planner. Together they'd make the app clearly stand out from general sky apps. Tell me which one you'd like and I'll build it.
+
+
+
+
 # 8 DEC 2026:
 1. scheduled bug fixes for entire project before v2.0.1 release. (see below for all the identified bugs)
 2. all OSM and updated light pollution additions are pushed back to accommodate the sheer number of bug fixes.
