@@ -12,8 +12,6 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 1. scheduled bug fixes for entire project before v2.0.1 release. (see below for all the identified bugs)
 2. all OSM and updated light pollution additions are pushed back to accommodate the sheer number of bug fixes.
 3. identified bug fixes:
-Here is a structured breakdown of the bugs, logic errors, and edge-case issues
-found across the codebase, ordered by severity.
 
 1. Functional & Logic Bugs
 
