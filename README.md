@@ -8,10 +8,13 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 1.
 # 8 DEC 2026:
 1. reviewing integration of real-world, updated, light pollution data into the map
+2. # reviewing integration of OSM (open street map) into map (reminder to get all types country borders)
+3. # reviewing truncation of pre-2020 entries for DE442.bsp to reduce data bloat and storage needed
+4. bug fixes for entire project before v2.3.0 release:
 # 7 DEC 2026:
-1. # reviewing integration of OSM (open street map) into map (reminder to get all types country borders)
-2. # reviewing truncation of pre-2020 entries for DE442.bsp to reduce data bloat and storage needed
-3. [2240 hrs] bug fixes for entire project before v2.2.0 release:
+1. reviewing integration of OSM (open street map) into map (reminder to get all types country borders)
+2. reviewing truncation of pre-2020 entries for DE442.bsp to reduce data bloat and storage needed
+3. v2.2.0 is released before bug fixes [1700 hrs]
 # 6 DEC 2026: 
 1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load) [000000 hrs]
 2. change approved and pipeline recoded [065000 hrs], apk build
