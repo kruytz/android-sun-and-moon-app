@@ -6,21 +6,15 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 # 9 DEC 2026:
 1. reviewing integration of real-world, updated, light pollution data into the map
-2. # reviewing integration of OSM (open street map) into map (reminder to get all types country borders)
-3. # reviewing truncation of pre-2020 entries for DE442.bsp to reduce data bloat and storage needed
 # 8 DEC 2026:
 1. scheduled bug fixes for entire project before v2.0.1 release. (see below for all the identified bugs)
 2. all OSM and updated light pollution additions are pushed back to accommodate the sheer number of bug fixes.
-3. fixed these bugs:
+fix: + latitude, longitude altitude and pressure (in hpa) should use the devices measurement where possible and constantly update . only query data if the distance is significant enough to change other (weather variables), while adhering to the refresh in intervals of 15s. this value of this distance is for you to decide. ensure that the user's position is updated on the map at all times. i.e if the user is moving live, show that the position is being updated live. (this is if problem persists after fixing point 1) [0000 hrs] + add code: add an option for the user to choose any two pairs of latitude and longitude. for the first pair, the user can choose to enter a (lat, lon) of their own or use their current location. the second pair of (lat,lon) is for the user to enter manually. calculate the great circle distance (be mindful of the egm2008 grid. if any difficulties, calculate a precise estimate of the distance) between these to coordinates. this is a Path. then for every point along this Path, download a 500km radius for each position. add a vertical slider to manually slide along this Path to view the map in that area. the outcome is a map view of along an intended path of radius 500km. (v3.0.0) [0200 hrs]
+3. fixed these bugs: this is an observation from user acceptance test:  GPS coordinates-latitude and longitude- altitude, pressure dont update constantly. the position in the map doesnt update either. the pasted  text is the rest of the context.5. add OSM map[0400 hrs]
+4. completed integration of OSM (open street map) into map (reminder to get all types country borders)
+5. declined implementation of truncation of pre-2020 entries for DE442.bsp to reduce data bloat and storage needed
 
-  this is an observation from user acceptance test:  GPS coordinates-latitude and longitude- altitude, pressure dont update constantly. the position in the map doesnt update either. the pasted  text is the rest of the context.
-fix:
-
-latitude, longitude altitude and pressure (in hpa) should use the devices measurement where possible and constantly update . only query data if the distance is significant enough to change other (weather variables), while adhering to the refresh in intervals of 15s. this value of this distance is for you to decide.
-ensure that the user's position is updated on the map at all times. i.e if the user is moving live, show that the position is being updated live. (this is if problem persists after fixing point 1) [0000 hrs]
-4. add code: add an option for the user to choose any two pairs of latitude and longitude. for the first pair, the user can choose to enter a (lat, lon) of their own or use their current location. the second pair of (lat,lon) is for the user to enter manually. calculate the great circle distance (be mindful of the egm2008 grid. if any difficulties, calculate a precise estimate of the distance) between these to coordinates. this is a Path. then for every point along this Path, download a 500km radius for each position. add a vertical slider to manually slide along this Path to view the map in that area. the outcome is a map view of along an intended path of radius 500km. (v3.0.0) [0200 hrs]
-5. add OSM map[0400 hrs]
-5. identified bug fixes (v2.3.1):
+6. identified bug fixes (v2.3.1):
 
 1. Functional & Logic Bugs
 
