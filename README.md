@@ -5,16 +5,209 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # 9 DEC 2026:
-1.
-# 8 DEC 2026:
 1. reviewing integration of real-world, updated, light pollution data into the map
 2. # reviewing integration of OSM (open street map) into map (reminder to get all types country borders)
 3. # reviewing truncation of pre-2020 entries for DE442.bsp to reduce data bloat and storage needed
-4. bug fixes for entire project before v2.3.0 release:
+# 8 DEC 2026:
+1. scheduled bug fixes for entire project before v2.0.1 release. (see below for all the identified bugs)
+2. all OSM and updated light pollution additions are pushed back to accommodate the sheer number of bug fixes.
+3. identified bug fixes:
+Here is a structured breakdown of the bugs, logic errors, and edge-case issues
+found across the codebase, ordered by severity.
+
+1. Functional & Logic Bugs
+
+1.1 Moonrise / Moonset binary search bracket mismatch (main.dart)
+
+  - Location: _calculateLunarEvents and _refineMoonEvent
+  - What happens:
+    1.  The coarse hourly scan checks for sign crossings of lunarData[0] == 0.0
+        (apparent centre altitude = 0^\circ), then calls _refineMoonEvent(tUTC
+        - 1.1/24, tUTC + 0.1/24, ...)—giving only 6 minutes (0.1 h) after tUTC.
+    2.  _refineMoonEvent solves for currentAlt == targetAlt, where targetAlt is
+        -(sd + dip) (normal), -dip with refraction stripped (Geometric), or
+        -(34'/60 + sd) with refraction stripped (Almanac).
+    3.  In Geometric mode, true altitude reaches -dip after apparent altitude
+        reaches 0^\circ (by ~0.57° of refraction). At mid-to-high latitudes or
+        shallow lunar trajectories, the Moon takes more than 6 minutes to
+        climb 0.57°, placing the root outside [tUTC - 1.1h, tUTC + 0.1h]. Binary
+        search silently converges to the wrong endpoint tUTC + 0.1h.
+    4.  The scan conditions prevAlt < 0 && currAlt >= 0 and prevAlt > 0 &&
+        currAlt <= 0 will miss a moonset if currAlt == 0.0 exactly on an hour
+        mark (prevAlt == 0.0 on the next iteration).
+  - Fix: Evaluate the exact currentAlt - targetAlt function inside the hourly
+    scan (or reuse findRiseSet from planet_events.dart with Body.moon), and
+    bisect over [tPrev, tCurr] whenever the sign changes.
+
+1.2 Solar solver: wrong calendar day near the Date Line & Newton-Raphson failures (main.dart)
+
+  - Location: _runSunsetSolver and _solveEvent
+  - What happens:
+    1.  Wrong calendar date:
+        DateTime utcNoon = DateTime.utc(now.year, now.month, now.day, 12, 0);
+        DateTime solarTransitGuess =
+            utcNoon.add(Duration(minutes: ((-lon / 15.0) * 60).round()));
+        Where timezone offset differs sharply from lon / 15 near the
+        International Date Line (e.g., UTC+13 / UTC+14 at negative longitudes
+        like Samoa or Kiribati, or UTC+12 at -179°), adding (-lon / 15) to 12:00
+        UTC on today's date lands on tomorrow's local date.
+    2.  Newton-Raphson overshoot & truncation: _solveEvent ignores its isRising
+        parameter, starts at mean 6 AM / 6 PM (jdNoon ± 0.25), and returns null
+        if any step leaves [jdStart - 0.25, jdStart + 0.25].
+          - At high latitudes in summer/winter, twilight (-12°, -18°) or
+            sunrise/sunset occurs near solar midnight/noon where d(alt)/dt → 0;
+            Newton-Raphson overshoots the window boundary and returns null even
+            when a crossing exists.
+          - jdNoon is mean solar noon, whereas the equation of time shifts true
+            transit by up to \pm 16\text{ min}. In short polar-winter days, both
+            sunrise and sunset can fall on the same side of mean noon, causing
+            one event to be missed.
+  - Fix: Anchor the day from local midnight [DateTime(now.year, now.month,
+    now.day), +1 day] and replace Newton-Raphson in _solveEvent with a coarse
+    scan + bisection (like planet_events.dart).
+
+1.3 Daily events never update across local midnight (main.dart)
+
+  - Location: _clockTimer callback and _runSunsetSolver
+  - What happens: _runSunsetSolver() is only invoked at startup, when weather
+    values change significantly (_lastAtmKey), or on UI toggles. If the app
+    stays open across local midnight while offline or while weather parameters
+    stay constant, sunrise/sunset, twilight, golden/blue hour, and
+    moonrise/moonset remain stuck on yesterday's values.
+  - Fix: Store the local date (year, month, day) when _runSunsetSolver() runs
+    and re-run it inside _clockTimer whenever the local calendar day changes.
+
+1.4 Golden/Blue hour updates silently dropped while solver is busy (main.dart)
+
+  - Location: _updateGoldenBlue
+  - What happens: if (_lightBusy || ...) return; exits immediately if an isolate
+    solve (~1 s) is already running. If the user drags the aerosol/ozone sliders
+    (onChangeEnd), toggles Match Almanac, or new weather arrives while
+    _lightBusy == true, the new parameters are dropped and the boundaries remain
+    stale.
+  - Fix: Track a dirty/pending flag (or request generation counter) and re-run
+    in finally if inputs changed while busy.
+
+1.5 MoonPhases.cycleInfo fallback passes JD instead of lunation index k (moon_phases.dart)
+
+  - Location: MoonPhases.cycleInfo (line 295)
+  - What happens:
+    final MoonPhaseEvent nn =
+        nextNew ?? _make(0, ln.jdUtc + synodic, distKmAtTt);
+    _make(q, k, ...) expects the lunation number k (~330), not a Julian Date
+    (~2,461,000). If the fallback ever triggers, it computes a new moon ~200,000
+    years in the future.
+  - Fix: Replace ln.jdUtc + synodic with ((ln.jdUtc - _k0Jd) /
+    synodic).roundToDouble() + 1.0.
+
+1.6 Out-of-bounds read in EGM2008 geoid lookup (physics_common.cpp)
+
+  - Location: calculate_geoid_offset (lines 176–201)
+  - What happens: The grid has 4321 rows (0..4320) and 8641 columns (0..8640).
+      - At lat == -90.0, r0 = 4320 and r1 = 4321, reading past EOF.
+      - if (lon < 0.0) lon += 360.0; only wraps once and does not wrap lon
+        >= 360.0 or clamp c1 = 8641, reading into the next row or past EOF.
+      - fread(&val, sizeof(float), 1, file) ignores return value.
+  - Fix: Normalize lon with fmod into [0, 360), clamp r0, r1 to [0, 4320], and
+    wrap/clamp c0, c1 to [0, 8640].
+
+1.7 Unclamped asin / acos inputs risk NaN (main.dart, physics_lunar.cpp)
+
+  - Location:
+      - main.dart: _solveEvent (math.asin(sinAlt)) and _calcTopocentricPosition
+        (math.asin(sinAltGeo) and cosAz/sinAz dividing by cosAltGeo).
+      - physics_lunar.cpp: asin(proj_zen / topo_dist) (line 77) and acos(dot /
+        (mag_me * mag_ms)) (line 117).
+  - What happens: Near the zenith (e.g., tropical latitudes like Singapore
+    around the equinoxes) or near full/new phase, floating-point rounding can
+    push arguments to ±1.0000000000000002, producing NaN (and in
+    _calcTopocentricPosition, cosAltGeo == 0 causes 0.0 / 0.0 = NaN in azimuth).
+  - Fix: Clamp all asin/acos inputs to [-1.0, 1.0] and guard cosAltGeo < 1e-12
+    in _calcTopocentricPosition.
+
+2. Concurrency & Numerical Stability
+
+2.1 Data race on g_humidity and g_lapse across isolates (physics_common.cpp)
+
+  - Location: g_humidity, g_lapse, set_refraction_atmosphere,
+    calculate_refraction
+  - What happens: physics_set_atmosphere writes plain double globals on the main
+    Dart isolate while photographyBoundariesIsolate and SolarSystemPage's
+    Isolate.run read them concurrently in calculate_refraction.
+  - Fix: Change g_humidity and g_lapse to std::atomic<double> (with relaxed
+    loads/stores).
+
+2.2 Refraction fixed-point solver can oscillate under strong inversions (physics_common.cpp)
+
+  - Location: calculate_refraction (lines 162–167)
+  - What happens: set_refraction_atmosphere allows g_lapse down to -0.04 K/m
+    (-40 K/km). For geo_alt_deg < 0 (dipped horizon) under a strong inversion,
+    |dR/da| increases and undamped fixed-point iteration (a_new = g +
+    bending_deg(pr, a)) can fail to converge or oscillate within 40 steps.
+  - Fix: Add relaxation damping (0.5 * (a + a_new)) or fall back to bisection if
+    the residual stops shrinking.
+
+2.3 get_gast can return negative angles near 0^\circ (physics_common.cpp)
+
+  - Location: get_gast (line 270)
+  - What happens: gmst is normalized to [0, 360), then fmod(gmst + eq_eq, 360.0)
+    is returned without checking < 0. If gmst is in [0, 0.005°) and eq_eq < 0,
+    get_gast returns a slightly negative value.
+  - Fix: Normalize the final fmod result with if (gast < 0) gast += 360.0;.
+
+3. Minor Bugs, Edge Cases & Inconsistencies
+
+1.  OSM population tag parsing inflates numbers (sky_brightness.dart,
+    PlaceService._parse): replaceAll(RegExp(r'[^0-9]'), '') concatenates
+    unrelated digits such as years/notes (e.g., "12,345 (2020)" becomes
+    123452020). Extract the leading numeric token (e.g. RegExp(r'^[\d,.\s]+'))
+    before stripping separators.
+2.  Offline map coverage check fails over open ocean (offline_map.dart,
+    OfflineMapService.load / OfflineMapData.coversRange): Empty (204/404) tiles
+    write 0-byte files and are skipped in load(). If all tiles at a zoom level
+    (e.g., zoom 14 over open water) have no coastline/borders/places,
+    zooms.containsKey(z) is false, causing coversRange to return false and
+    SkyBrightnessScreen to fall back to online Overpass requests repeatedly.
+3.  Placeholder OSM User-Agent (sky_brightness.dart): kHttpUserAgent uses
+    'PrecisionSunApp/1.0 (Android; Flutter; contact: you@example.com)'.
+    Nominatim and Overpass policies require a real contact address and may
+    throttle or block placeholder strings.
+4.  Apparent vs. geometric solar altitude in daylight check (sky_brightness.dart
+    & main.dart): SkyBrightnessModel.compute checks sunAltDeg > -0.833
+    (geometric centre convention), but main.dart passes _currentAltitude (which
+    is apparent topocentric altitude, including ~0.57° refraction). At apparent
+    -0.833°, the Sun is already ~0.5° below the geometric horizon.
+5.  Misleading boundary clamp warning (main.dart vs photography.cpp):
+    photography_boundaries sets clamped = 1 if top > 29.5°, blueStart hits -2°,
+    or blueEnd hits -9°. However, main.dart unconditionally displays "A boundary
+    reached the edge of the model range (-9°)".
+6.  Lifecycle & UI polish (main.dart, uv_meter.dart):
+      - _pageController is not disposed in DashboardScreen.dispose().
+      - _initSequence calls setState after await calls without checking if
+        (!mounted) return;.
+      - _locationData is fetched once at startup and never refreshed if the
+        device moves.
+      - uv_meter.dart: _CurvePainter centers '24' at x = w, clipping the right
+        half of the label; doc comments mention 10.5 s polling whereas main.dart
+        uses 15 s.
+7.  Dead / legacy code & misleading comments:
+      - physics_engine.cpp: Unused legacy file (not in CMakeLists.txt)
+        containing the old broken refraction formula; safe to remove.
+      - physics_common.h: Declares unused to_rectangular / to_spherical and
+        duplicates get_nutation / get_gast prototypes.
+      - physics_lunar.cpp: jd_apparent is computed and unused; note also that
+        the Meeus fallback does not include ~1.3 s light-time while DE442s does.
+      - planet_events.dart: Comment on horizonRefractionDeg says the -1°
+        fade-out hits at dip > ~1° (~2 km), whereas g = -dip - R(g) already
+        drops below -1.0° at dip ≈ 0.35°–0.4° (~150–200 m elevation).
+      - ephemeris.cpp: fseek(..., (long)((addr1 - 1) * 8), ...) uses 32-bit long
+        on 32-bit Android (armeabi-v7a); fine for the ~31 MB de442s.bsp, but
+        would overflow on kernels >2 GB (fseeko is safer).
+
 # 7 DEC 2026:
 1. reviewing integration of OSM (open street map) into map (reminder to get all types country borders)
 2. reviewing truncation of pre-2020 entries for DE442.bsp to reduce data bloat and storage needed
-3. v2.2.0 is released before bug fixes [1700 hrs]
+3. v2.2.0 is released [1700 hrs] (no bug fixes)
 # 6 DEC 2026: 
 1. reviewing a change from de440.eph to de442s.bsp (allowing for better support of cohesive solar system precision and accuracy + cutting down on storage load) [000000 hrs]
 2. change approved and pipeline recoded [065000 hrs], apk build
