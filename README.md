@@ -9,6 +9,32 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 ---
 # 9 DEC 2026:
+Both kinds of UV now come from Open-Meteo, and they come from a better model. The app now takes UV from the **Air Quality API**, which runs on CAMS (the Copernicus Atmosphere Monitoring Service), instead of from the Forecast API. That gives both the cloud-affected UV (`uv_index`) and the clear-sky UV (`uv_index_clear_sky`).
+
+**Why it showed 8.2:** the Forecast API's UV comes from only one model, GFS; the other models return nothing. For Melbourne today GFS gave a clear-sky peak of only 9.3, at 14:00, which is about 45 minutes after solar noon. Its values are also averages over the preceding hour. CAMS gives a clear-sky peak of 12.25 at 13:00 (12.45 tomorrow). That matches the 12.3 you saw and the time of solar noon.
+
+**What changed**
+- **Separate UV request:** UV is fetched on its own, 2 variables, at most every 3 h or after you move 10 km. That's roughly 8 extra light calls a day while the app is open. If air and UV are both due, they go out as 2 requests to the 2 APIs.
+- **Curve fitting:** CAMS values are snapshots at each hour, not hourly averages, so the curve is drawn through the hourly points ([pchip.dart](lib/core/math/pchip.dart) gained an exact integral for the daily dose).
+- **What follows CAMS:** the gauge, the readout, the day chart, the dose figures and the ozone estimate.
+- **Readout:** the bar reads "MODEL 13:00" when the value is from CAMS, or "HOURLY BAR (13–14h)" when it is the GFS average.
+- **Fallback:** if CAMS has no data for now (offline, or the request failed), the old GFS values are used. The footer then says so and notes that GFS tends to read low.
+- **Footer:** it names the UV source and when it was last updated, plus the attribution line CAMS requires.
+- **Saved cities:** each city keeps its own copy of the UV data in memory and on disk.
+
+The source choice is in [wx_snapshot.dart](lib/features/weather/models/wx_snapshot.dart), and the UV request handling is in [uv_source_logic.dart](lib/features/weather/logic/uv_source_logic.dart). New tests are in [cams_uv_test.dart](test/features/weather/cams_uv_test.dart), and a few were added to [weather_test.dart](test/features/weather/weather_test.dart).
+
+**Checks:**
+- `flutter analyze` shows no new issues (the same 108 as before, including 4 old warnings).
+- All 75 tests in `test/core` and `test/features` pass.
+- The debug APK builds.
+
+I haven't tried it on a phone yet. To check it, add Melbourne as a city: the clear-sky UV should be about 12 around 13:00 local time. The footer should show the CAMS line, and logcat should show one "2 vars [uv]" request that doesn't repeat for 3 h.
+
+Neither model is a measurement. CAMS can still differ from the reading you checked under patchy cloud, because it uses forecast clouds on a grid about 45 km wide.
+
+Nothing is committed.
+---
 The cities feature is in: a city button to the right of the flight-mode button that lets you view the app from up to 3 saved coordinates. All 67 unit tests pass (12 new), the analyzer reports nothing new, and the debug APK builds. I haven't run it on a phone, so the actual switching (GPS, weather, sunrise/sunset following the city) is untested; the unit tests only cover the coordinate parsing, saved list, city clock and weather timing.
 
 **Using it**
