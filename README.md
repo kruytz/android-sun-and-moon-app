@@ -4,10 +4,165 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 
-# 9 DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
+# DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
+
+
 ---
 # 9 DEC 2026:
+The cities feature is in: a city button to the right of the flight-mode button that lets you view the app from up to 3 saved coordinates. All 67 unit tests pass (12 new), the analyzer reports nothing new, and the debug APK builds. I haven't run it on a phone, so the actual switching (GPS, weather, sunrise/sunset following the city) is untested; the unit tests only cover the coordinate parsing, saved list, city clock and weather timing.
 
+**Using it**
+- The dropdown lists "My location (live GPS)", your saved cities with coordinates and height (a tick marks the active one), "Add coordinates…" (shows "N of 3 used" and is greyed out at 3) and "Edit or remove…".
+- **Coordinate entry:**
+  - accepts decimal (`35.6812`, `-0.1278`, `35,6812`), hemisphere letters (`35.68 N`, `W 0.1278`) and degrees-minutes-seconds (`35°40'52"N`, `35 40 52 N`);
+  - pasting `35.68, 139.77` into the latitude box fills both boxes;
+  - "Use my live position" pre-fills the fields;
+  - unit letters like `52s` aren't accepted, because a lowercase `s` would be read as South.
+- **Height:** leave it blank and it's looked up once online and saved with the city. Offline, it uses 0 m for now and looks it up the next time you select the city with a connection.
+- A new city is selected straight away. Editing the selected city's coordinates applies the change at once and discards its old weather.
+
+**While a city is selected**
+- Everything is computed as if you stood there: sun, moon, sunrise/sunset, UV, rain, terrain, eclipses, green flash, sky darkness and the street map. The latitude, longitude and altitude boxes show the city.
+- A strip in the header shows:
+  - the city's name;
+  - its local time and UTC offset, taken from the weather answer (or estimated from longitude, marked "≈", before the first answer);
+  - how far your clock is from it;
+  - its distance and compass direction from you;
+  - a "Live" button.
+
+  Event times stay in your phone's time zone.
+- The flight button is greyed out and the barometer is ignored, because both belong to your real position.
+- GPS keeps running every 10 s / 50 m in the background, so switching back to live is instant.
+
+**Update rates for a city**
+| | Live | City |
+|---|---|---|
+| Live sun/moon readouts | every 1 s | every 5 s |
+| Weather auto-refresh | 1.5 h or 2.5 km moved | 3 h, no distance trigger |
+| Manual weather refresh | 15 min cooldown | same |
+| Sunrise/sunset recalculation | on moves, weather change, new day | on selecting the city, weather change, new day |
+
+**Saving and weather**
+- The city list is kept between sessions; the app always starts on your live position.
+- Each city's weather is saved in its own file, so it never overwrites your live copy. Switching back and forth reuses weather that is still fresh, and deleting a city deletes its saved weather.
+- An answer that arrives after you've switched to another place is kept for that place but not applied.
+- If location permission is denied, you can still pick a city and the app runs entirely from it.
+
+**Files**
+- **New feature:** [lib/features/sites/](lib/features/sites/) (model, storage, height lookup, coordinate parser, city clock, switching and editing logic, menu, editor dialog, manage sheet, header strip).
+- **Weather:**
+  - [wx_hourly_data.dart](lib/features/weather/models/wx_hourly_data.dart) keeps the time zone from the answer;
+  - [wx_service.dart](lib/features/weather/data/wx_service.dart) and [wx_fetch_coordinator.dart](lib/features/weather/logic/wx_fetch_coordinator.dart) keep a separate saved copy and request per place;
+  - [wx_refresh_policy.dart](lib/features/weather/logic/wx_refresh_policy.dart) adds the 3 h city refresh;
+  - [weather_polling_logic.dart](lib/features/weather/logic/weather_polling_logic.dart) and [atmosphere_logic.dart](lib/features/weather/logic/atmosphere_logic.dart) use them.
+- **Location and flight:** [position_stream_logic.dart](lib/features/location/logic/position_stream_logic.dart), [location_startup_logic.dart](lib/features/location/logic/location_startup_logic.dart), [barometer_logic.dart](lib/features/location/logic/barometer_logic.dart), [flight_air_logic.dart](lib/features/flight/logic/flight_air_logic.dart), [flight_mode_button.dart](lib/features/flight/presentation/flight_mode_button.dart).
+- **Dashboard:** [dashboard_scaffold.dart](lib/features/dashboard/presentation/dashboard_scaffold.dart), [shared_header.dart](lib/features/dashboard/presentation/widgets/shared_header.dart), [dashboard_lifecycle_logic.dart](lib/features/dashboard/logic/dashboard_lifecycle_logic.dart), [dashboard_state.dart](lib/features/dashboard/state/dashboard_state.dart), [dashboard_screen.dart](lib/features/dashboard/presentation/dashboard_screen.dart).
+- **Tests:** [sites_test.dart](test/features/sites/sites_test.dart); [weather_test.dart](test/features/weather/weather_test.dart) updated for the new save signature.
+
+To check on a phone:
+1. Add a far-away city such as Tokyo; the header strip should show UTC+9 once the weather arrives.
+2. Switch back to live; that shouldn't trigger a new weather request.
+3. Try a 4th city; it should be refused.
+4. Delete the selected city; the app should return to live.
+5. Restart; you should be back on live with the cities still listed.
+---
+The UV and rain charts now each have a time scrubber, ticks at regular intervals, and a block of figures computed from the forecast. All 55 unit tests pass (12 of them new), the analyzer reports nothing new, and the debug APK builds. I haven't run it on a phone yet.
+
+**How the scrubber works (both charts)**
+- Tap or drag on the chart to pick a time; it snaps to 5 minutes. Double-tap or the "Now" chip goes back to the current time.
+- It covers 24 hours from the start of the current hour. A dashed line marks midnight, labelled with the day and date.
+- The UV chart used to show today from midnight to midnight. In the evening it now shows tomorrow's UV.
+- The big UV gauge stays on the live value; only the readout follows the scrubber.
+- Dragging on a chart doesn't swipe the page; swiping anywhere else still does.
+
+**UV readout at the chosen time**
+- The three values you asked for, to 1 decimal place:
+  - **Reading:** what the gauge would show then. This is the PCHIP value, forced to 0 when the Sun is below the horizon.
+  - **PCHIP:** the smooth curve's value.
+  - **Hourly bar:** Open-Meteo's average for that hour, labelled with the hour, e.g. "09–10h".
+- Also: the clear-sky value, the share of UV getting through cloud, whether UV is rising or falling (per hour), and the Sun's altitude.
+
+**Rain readout at the chosen time**
+- What's falling and how hard, e.g. "Heavy showers (downpour)".
+- The rate in mm/h, that hour's total and its chance of rain.
+- How much will fall between now and then (or has fallen since, for earlier times).
+- The wet-bulb temperature (or the snowfall rate when snowing), and whether it points to rain, sleet or snow.
+
+**Ticks**
+- **Time axis:** a small tick every hour, a labelled tick and faint grid line every 3 hours.
+- **Value axes:** round steps (1, 2, 2.5 or 5 × a power of 10).
+- **Rain chart:** a chance-of-rain scale on the right at 0/25/50/75/100 %.
+- **UV chart:** faint coloured lines where the colour bands change.
+
+**Extra figures**
+- **UV, for today (or tomorrow once today's UV is over):**
+  - the day's sunburn dose in SED, against a clear sky, and how much is still to come;
+  - the share of the clear-sky dose that gets through cloud;
+  - the exact peak time and value, compared with solar noon and the Sun's highest altitude;
+  - when UV is at 3+, 6+ and 8+, and for how long;
+  - how wide the UV curve is at half its peak, and the time the dose is centred on.
+- **Rain, over the 24 hours:**
+  - the total, and how it splits into rain, showers and snow;
+  - time spent wet, number of wet spells, and the longest dry window;
+  - the peak rate and the average rate while it's raining;
+  - the expected number of wet hours;
+  - the chance of any rain, as a range from "hours fully linked" to "hours independent";
+  - when the wet-bulb temperature crosses 0 °C, where snow and rain change over.
+- **Geography:** the forecast point's distance and compass direction from you, its coordinates, the height the values are for compared with yours, and how far you've moved since the request.
+
+The UV peak is often not exactly at solar noon, even under a clear sky. When the hours either side of noon have equal averages, the smooth curve peaks about 20 minutes either side of noon. That's how the curve behaves, not a bug, and the "peak vs solar noon" line will show it.
+
+**Files**
+- **Shared:**
+  - [nice_ticks.dart](lib/core/math/nice_ticks.dart)
+  - [chart_time_axis.dart](lib/core/ui/chart_time_axis.dart)
+  - [time_scrub_area.dart](lib/core/ui/time_scrub_area.dart)
+- **UV:**
+  - [uv_day_analysis.dart](lib/features/uv/logic/uv_day_analysis.dart) and [uv_day_summary.dart](lib/features/uv/models/uv_day_summary.dart)
+  - the chart, readout and stats parts under [lib/features/uv/presentation/](lib/features/uv/presentation/)
+  - updated: [uv_curve_painter.dart](lib/features/uv/presentation/painters/uv_curve_painter.dart), [uv_meter_content.dart](lib/features/uv/presentation/widgets/uv_meter_content.dart), [wx_snapshot.dart](lib/features/weather/models/wx_snapshot.dart)
+- **Rain:**
+  - [precip_period_logic.dart](lib/features/weather/logic/precip_period_logic.dart) and [precip_period_stats.dart](lib/features/weather/models/precip_period_stats.dart)
+  - [precip_scrub_readout.dart](lib/features/weather/presentation/widgets/precip_scrub_readout.dart) and [precip_stats_card.dart](lib/features/weather/presentation/widgets/precip_stats_card.dart)
+  - updated: [precip_chart.dart](lib/features/weather/presentation/widgets/precip_chart.dart), [precip_chart_painter.dart](lib/features/weather/presentation/painters/precip_chart_painter.dart), [weather_page.dart](lib/features/weather/presentation/weather_page.dart)
+- **Tests:**
+  - [nice_ticks_test.dart](test/core/math/nice_ticks_test.dart)
+  - [uv_day_analysis_test.dart](test/features/uv/uv_day_analysis_test.dart)
+  - [precip_period_test.dart](test/features/weather/precip_period_test.dart)
+
+On a phone, check that the readout rows fit on narrow screens and that the tick labels don't crowd each other.
+---
+I've added the fallback. When air requests fail, the app now keeps using the forecast it already has for refraction and rise/set times, instead of switching straight to the standard atmosphere. The analyzer shows nothing new, all 44 unit tests pass (including a new one for this), and the debug APK builds. I haven't tested it on a device yet.
+
+**When it uses the held forecast**
+
+The app switches to it at the same point it used to go offline: after 3 failed requests in a row, or on the first failure if it never had live data. It only uses a forecast that:
+- is at most 6 hours old,
+- was made within 25 km of where you are,
+- still has temperature and pressure values for the current time.
+
+It tries the forecast in memory first, then the saved copy on disk. That means a cold start with no connection now uses the saved forecast if it's recent enough, rather than the standard atmosphere.
+
+**While it's held**
+- The physics keeps updating from the forecast every 15 minutes, as it does when online.
+- Requests keep retrying in the background, backing off up to every 5 minutes. The first good answer replaces the held forecast.
+- If the forecast gets older than 6 hours, or you move more than 25 km away, the app falls back to the standard atmosphere and shows the normal offline indicators.
+
+**What you'll see**
+- An amber wifi-off icon in the app bar, with a tooltip like "using the forecast from 14:05 (2.3 h old)". It stays orange for the standard atmosphere.
+- The status line reads "Offline: held forecast from HH:MM (N h old)". This replaces "No wavelength selected" and "No sunrise or sunset today" while it's held.
+- The temperature and pressure source labels read "held forecast (offline)".
+- The UV card shows its "saved HH:MM" note.
+
+**Files changed**
+- [wx_refresh_policy.dart](lib/features/weather/logic/wx_refresh_policy.dart): the 6 h / 25 km limits and the `canHold` check.
+- [weather_runtime.dart](lib/features/weather/state/weather_runtime.dart): the `airHeld` flag.
+- [atmosphere_logic.dart](lib/features/weather/logic/atmosphere_logic.dart): `_holdAirForecast` and `_goOffline` (the old offline path, moved), the expiry check, and the status label.
+- Indicators: [dashboard_scaffold.dart](lib/features/dashboard/presentation/dashboard_scaffold.dart), [sunset_solver_logic.dart](lib/features/sun/logic/sunset_solver_logic.dart), [shared_header.dart](lib/features/dashboard/presentation/widgets/shared_header.dart), [barometer_logic.dart](lib/features/location/logic/barometer_logic.dart), [sun_page.dart](lib/features/sun/presentation/sun_page.dart).
+- Tests: [weather_test.dart](test/features/weather/weather_test.dart).
+
+To check it on a phone, turn on airplane mode after the app has fetched once. The amber icon should appear after about 45 seconds and the rise/set times shouldn't jump. Turning airplane mode off should clear the icon at the next retry.
+---
 The Weather page and the new request schedule are built. The debug APK builds, the analyzer shows no new errors or warnings, and all 43 core and feature unit tests pass, but I haven't run it on a phone yet.
 
 **What changed in the Open-Meteo traffic**
