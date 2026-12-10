@@ -9,6 +9,85 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 ---
 # 9 DEC 2026:
+
+
+--
+
+Cut API use: green flash re-request rule, sky-brightness cloud grid every 30 min
+Context
+The call estimate showed two heavy users of Open-Meteo:
+
+Green flash (SeaAirService.fetch, 5 calls each time) re-requests about every 60 min on every tab, even when the sunset is many hours away. That is about half of a normal hour's calls.
+Sky-brightness cloud grid (81 locations = 81 calls) refreshes every 10 min, which comes to about 490 calls an hour while that screen is open.
+What the user asked for:
+
+Green flash: re-request on the current rules (about hourly, plus a new event, a 10 km move or a 5° azimuth change) only while the Solar tab is open or the event is within 4 h. Otherwise re-request at most once per 3 h.
+Cloud grid: refresh every 30 min. The grid stays 9×9.
+1. Green flash
+New pure policy: lib/features/green_flash/logic/sea_air_refresh_policy.dart, exported from the green_flash.dart barrel.
+
+class SeaAirRefreshPolicy {
+  static const Duration eagerAge = Duration(minutes: 60);   // Solar tab open or event near
+  static const Duration lazyAge  = Duration(hours: 3);      // otherwise
+  static const Duration nearEvent = Duration(hours: 4);
+  static bool eager({required bool solarTabOpen, required DateTime eventUtc, required DateTime now})
+      => solarTabOpen || eventUtc.difference(now.toUtc()) <= nearEvent;
+  /// [old] is for this event and place (event ±30 min, ≤10 km, azimuth ±5° when given).
+  static bool matches(SeaAirForecast old, DateTime eventUtc, double lat, double lon, {double? azDeg});
+  /// No data → due. Eager: older than 60 min or not matching → due.
+  /// Lazy: due only when older than 3 h (a mismatch alone waits).
+  static bool isDue(SeaAirForecast? old, {required DateTime now, required DateTime eventUtc,
+      required double lat, required double lon, double? azDeg, required bool eager});
+}
+These are the same thresholds as the current stale expression in _updateGreenFlash. The distance check uses Geodesy.sphericalM.
+
+lib/features/green_flash/logic/green_flash_logic.dart (_updateGreenFlash, lines 157–178):
+
+Replace the stale expression with refetch || SeaAirRefreshPolicy.isDue(old, now: DateTime.now(), eventUtc: evUtc, lat: ev.lat, lon: ev.lon, azDeg: ev.az, eager: SeaAirRefreshPolicy.eager(solarTabOpen: _appActive && _currentPage == _pgSun, eventUtc: evUtc, now: DateTime.now())).
+When no request is made: sea = matches(old, …) ? old : null. This way old data for another event or place is never rated as if it were current. That situation can only happen off the Solar tab, where the card isn't visible.
+_gfSea keeps the old copy, so the offline fallback still works.
+New _gfOnSolarShown():
+if SeaAirRefreshPolicy.isDue(_gfSea, … eventUtc from _gfEventJd, observer lat/lon, eager: true), call _updateGreenFlash(force: true);
+nothing happens when _gfEventJd or the location is still null.
+This makes the card fetch as soon as the tab opens; otherwise the 30-min key throttle could hold it back.
+The file stays ≤ 250 lines (now 237; the net change is about +10). If it goes over, move _gfOnSolarShown into a small part file green_flash/logic/green_flash_fetch_logic.dart.
+lib/features/weather/presentation/weather_page.dart (_onPageShown): add if (page == _pgSun) _gfOnSolarShown();.
+
+The manual refresh button (refetch: true) still fetches immediately.
+
+2. Sky-brightness cloud grid every 30 min
+lib/features/sky_brightness/data/cloud_service.dart:
+
+static const Duration refreshAge = Duration(minutes: 30) and static const Duration retryGap = Duration(minutes: 10).
+New public Future<CloudSnapshot?> saved(double lat, double lon) => _readCache(lat, lon);.
+lib/features/sky_brightness/logic/sky_screen_lifecycle_logic.dart:
+
+Remove the 10-min _cloudTimer.
+_onTick (every second) calls a new _maybeRefreshCloudForAge(). It refreshes when there is no grid or the grid is ≥ 30 min old, with at least 10 min between tries, so a failed or offline fetch waits 10 min as it does today.
+_init: instead of always fetching, it first loads the saved grid (saved(), set while _loadingCloud is true so the tick doesn't race it). It fetches only if that grid is missing or ≥ 30 min old, so reopening the screen doesn't cost 81 calls each time. The 100 km move rule (_maybeRefreshCloudForMove) is unchanged.
+Update the comment ("10 min cloud refresh" → 30 min).
+lib/features/sky_brightness/presentation/state/sky_brightness_state.dart:
+
+Remove the _cloudTimer field and its cancel.
+Add DateTime? _lastCloudAgeTry.
+On resume, use CloudService.refreshAge, or simply rely on the _onTick() call that already runs there.
+Expected effect (walking, app open)
+Off the Solar tab, event more than 4 h away: green flash goes from 5 calls/h to about 1.7 calls/h. A typical hour drops from ≈ 8 to ≈ 4.7 calls.
+On the Solar tab or near the event: unchanged.
+Sky-brightness screen: from about 490 to about 160 calls/h, and reopening it within 30 min costs nothing.
+Verification
+New test test/features/green_flash/sea_air_refresh_policy_test.dart:
+null → due;
+eager: 61 min → due, 59 min → not due, mismatched event or a 12 km move → due;
+lazy: 2 h old → not due, even when mismatched; 3 h 1 min old → due;
+eager(): event in 3 h 59 min → true, in 4 h 1 min → false, or true when solarTabOpen.
+Commands: flutter analyze (no issues beyond the 107 baseline), flutter test test/core test/features, flutter build apk --debug.
+On a device (logcat):
+off the Solar tab with sunset more than 4 h away, there are no SeaAir requests for 3 h;
+opening the Solar tab fetches at once if the data is over 60 min old;
+the sky-brightness screen shows one grid fetch on open, none on reopening within 30 min, then one every 30 min.
+Constraints: nothing is committed; files stay ≤ 250 lines.
+---
 Physics & geophysics additions (A all, B minus solar panels, C aurora)
 Context
 The user picked these from my suggestion list and asked for extra detail inside each option where it is useful:
