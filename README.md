@@ -10,7 +10,150 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 ---
 # 9 DEC 2026:
 
+Sky Darkness refurbishment: VIIRS 2025 data, own skyglow model, light domes, tonight planner
+Context
+The Sky Darkness screen (lib/features/sky_brightness/, opened from the dashboard via _openSkyBrightness) has no real light-pollution data:
 
+AtlasProvider expects assets/lp/atlas.bin, which was never built or bundled (there is no tools/ folder).
+So every value comes from WalkerCityProvider: Walker's law over about 130 hard-coded cities, ±1 Bortle class at best.
+The user wants:
+
+Accurate post-2022 data (2025 preferred, like lightpollutionmap.info).
+My own distribution (propagation) algorithm on the raw data.
+Improvements I recommend.
+Features that help the user.
+Decisions made with the user:
+
+Data: NASA Black Marble VJ146A4 2025 annual composite (NOAA-20), the source lightpollutionmap.info uses for 2020 onward. It is CC0 (verified: the LAADS archive has the 2025 folder for VJ146A4 and VNP46A4). The download needs a free Earthdata token, which the user provides. Only the build tool uses it; the app never does.
+Delivery: bundled in the APK at 30″ (~0.9 km), lit pixels only (sparse), estimated 20–35 MB. Current assets are about 190 MB. The data is fully offline and worldwide. Sky brightness is computed on the phone by my propagation model.
+New features: light domes & sources, and the tonight planner with Milky Way. Not included: find darker skies, the 2015 trend.
+Calibration reference: Falchi et al. 2016 World Atlas (GFZ, open access, CC BY-NC 4.0, 2.9 GB GeoTIFF, 30″, mcd/m²). It is used only to fit the kernel constants and is never bundled.
+Phase 1: Build tool tools/lp/ (Python, run here with the user's token)
+Setup:
+requirements.txt: numpy, scipy, h5py, rasterio, requests, fsspec/aiohttp.
+venv at tools/lp/.venv; the work dir defaults to %LOCALAPPDATA%\lp_build (outside the repo).
+.gitignore gets tools/lp/.venv/.
+Token: read from env EARTHDATA_TOKEN or file %USERPROFILE%\.earthdata_token. It is never printed, logged or written into the repo, and is sent as an Authorization: Bearer header (the LAADS-documented method).
+bm_fetch.py:
+lists the tiles of allData/5200/VJ146A4/2025/001 (10°×10°, 2400² at 15″) through the LAADS .json listing;
+reads only the needed HDF5 datasets by HTTP range (h5py + fsspec), falling back to download-then-delete;
+on the first file it prints the dataset names and attributes to confirm …/Data Fields/AllAngle_Composite_Snow_Free with its scale, fill and _Quality/_Num;
+masks fill and poor-quality pixels and averages 2×2 → 30″;
+stores a compressed .npz per tile;
+is resumable (skips finished tiles) and runs in the background with progress output.
+calibrate.py:
+inputs: the World Atlas GeoTIFF (windowed reads); VNP46A4/2014 (WA used VIIRS 2014) for about 10 regional tiles covering Western Europe lowlands, US East/Midwest, US West desert, SE Australia, Kanto, the Indo-Gangetic plain, the Pampas, South Africa, and one Alpine/Andean tile for elevation; Copernicus DEM GLO-90 (AWS open data COGs, no login) aggregated to 30″.
+kernel: K(d) = C·(d²+d0²)^(−α/2)·e^(−d/D) for d ≤ 250 km, d0 = 0.5 km, with an observer elevation factor e^(−h/H).
+fit: grid search over (α, D) with FFT convolutions on local km grids; C in closed form in log space; H by regression on elevation.
+output: kernel.json with C, α, D, d0, H, rMax and RMS (mag) against WA, plus a fit report.
+build_lpr.py:
+writes assets/lp/radiance_2025.lpr (format below) with a noise threshold of about 0.5 nW/cm²/sr (tunable; the tool reports the size);
+writes test/fixtures/lp_golden.json: about 40 worldwide points (city centres, suburbs, dark sites) with the expected mcd/m² from a full-resolution FFT convolution;
+self-check: a Python copy of the Dart multi-level sum must match the FFT result to < 0.05 mag.
+README.md: steps, attribution, how to rebuild for future years.
+LPR1 format: magic LPR1, then a uint32 length and a JSON header:
+
+year, product, threshold, latN/latS (75/−65);
+levels: 30″ in 1° blocks, 4′ in 8° blocks, 16′ in 32° blocks;
+quantisation: level 0 uses log-uint8 radiance; coarse levels use log-uint16 of the radiance×area sum;
+kernel and calibration;
+per-level block index (offset, length; 0 = empty), followed by zlib blocks.
+Phase 2: On-device data and skyglow model (pure Dart, host-testable)
+data/light_pollution/:
+
+lpr_atlas.dart: header parse, block index, lazy zlib decode (dart:io ZLibCodec), small LRU, radiance(level, lat, lon) and cell iteration.
+lpr_codec.dart: quantisation LUTs and the block decode. Tests write a tiny synthetic LPR to exercise it.
+radiance_provider.dart: LightPollutionProvider named "NASA Black Marble VIIRS 2025 · skyglow model".
+skyglow_worker.dart: a persistent isolate that receives the asset bytes once (TransferableTypedData) and answers raster requests.
+logic/skyglow/:
+
+skyglow_kernel.dart: evaluates the kernel and elevation factor; its constants come from the asset header.
+skyglow_model.dart (my distribution algorithm): artificial zenith brightness = Σ L·A·K(d), summed over three levels:
+30″ cells within 10 km;
+4′ cells from 10 to 60 km;
+16′ cells from 60 to 250 km;
+the levels partition by parent-cell centre, so nothing is counted twice; about 1,000 kernel evaluations per point.
+It returns the total mcd/m² plus a breakdown by distance ring (<2, 2–10, 10–50, 50–250 km) and by 36 azimuth sectors.
+light_domes.dart: horizon glow per sector, using the per-source zenith term × a horizon-enhancement factor that grows with distance. It reports relative dome strength and the top domes (sector peak, distance-weighted centroid).
+Naming domes:
+from NearbyPlace (online) when available;
+else a new nearestBuiltInCity() exposed from walker_city_provider.dart;
+else "lights at 45 km".
+LightPollutionService:
+
+order: radiance atlas → old atlas → Walker. No logic is deleted.
+adds skyglowAt(lat, lon, hM), which returns a SkyglowResult (new model in models/).
+point queries stay synchronous on the main isolate and are cached until the observer moves more than 50 m.
+Phase 3: Model improvements (logic/sky_brightness_model.dart, plus new logic/natural_sky.dart)
+Clouds:
+Today overcast multiplies artificial light by 3.5 everywhere.
+New: art = near·(1+3c) + far·(1−0.7c), with near = sources within 10 km. Clouds brighten local light but block distant domes (Kyba 2011, Jechow 2017), so remote sites get darker under cloud, not brighter.
+The old signature is kept as the default path.
+Observer elevation: the fitted e^(−h/H) uses the GPS altM (score card). The map assumes low ground, and the notes say so.
+Natural sky:
+Tonight (only): airglow scaled by solar activity, from an embedded monthly table of smoothed F10.7 (data/solar_cycle_f107.dart, built from SWPC predicted-solar-cycle.json and the observed indices). Solar maximum is about 0.3 mag brighter.
+Plus a Milky Way term at the zenith from galactic latitude.
+The static Bortle keeps 22.0, so it stays comparable to the atlases.
+Score card:
+rename "BORTLE (location)" → "BORTLE (clear, no moon)";
+add an SQM-equivalent reading;
+show the source line with year and model accuracy ("±0.xx mag vs World Atlas");
+add a caveat: VIIRS misses much of the blue light from white LEDs, so the real sky can be brighter.
+Phase 4: Map
+The light-pollution layer becomes an image raster, 128×128, computed in skyglow_worker and drawn with drawImageRect. It replaces the 44×44 colour rectangles; the cloud cells stay as they are.
+Colours use a continuous mag/arcsec² scale, similar to lightpollutionmap.
+New layer chip "Light sources (VIIRS 2025)" shows the raw radiance.
+Rim ticks on the map disc show light-dome strength by direction.
+Changes go in sky_places_layers_logic._rebuildLayers, sky_map_painter(_base_layers), sky_map_controls and the legend.
+Phase 5: New card "LIGHT DOMES & SOURCES"
+Files: presentation/widgets/sky_domes_card.dart and painters/light_dome_painter.dart.
+
+A polar plot of horizon glow by azimuth, with N/E/S/W and the Sun's and Moon's azimuths.
+The top 3 domes, e.g. "Melbourne · 38 km · SW 226° · 41 %".
+A distance-ring bar of where your skyglow comes from (immediate surroundings / town / region / far).
+Tips:
+the darkest direction for observing or photography;
+"local lights dominate: shielding or moving 2 km helps", when the <2 km share is large.
+Phase 6: New card "TONIGHT" (planner and Milky Way)
+SkyContext callbacks (optional; the dashboard provides them in sky_context_logic.dart):
+bodiesAt(DateTime) → sun alt, moon alt/az, phase angle and illumination, computed with the existing _calcTopocentricPosition and _physics.getLunarData;
+cloudAt(DateTime) → the air group's hourly cloud_cover (WxHourlyData.point).
+logic/night_planner.dart:
+10-min samples from now until after the next sunrise; zenith V and score for each through SkyBrightnessModel;
+outputs: the astronomical-night window, moon-up periods, best dark window (the longest stretch near the night's darkest value), and cloud notes;
+recomputed every 10 min.
+logic/milky_way.dart:
+galactic centre RA 266.405°, Dec −28.936°, positioned with SolarTime.gmstDeg from the sun_clock barrel;
+"core visible" means altitude ≥ 10°, sun ≤ −18° and predicted V ≥ 20.3 ("good" ≥ 21.0);
+outputs: tonight's windows with peak altitude and direction;
+if there is no window, a season scan over the next 365 nights finds the next visible date.
+Files: models night_plan.dart and milky_way_outlook.dart; widget sky_night_card.dart with a timeline using core/ui/hourly_strip_painter.dart (bars coloured by Bortle).
+Phase 7: Notes, attribution, cleanup
+Rewrite _buildNotes: method, data credit ("NASA Black Marble VJ146A4 2025, CC0"), calibration credit (Falchi et al. 2016), limitations.
+Add the assets/lp/ entry in pubspec.yaml.
+All files ≤ 250 lines, organised by feature (separate model, logic and widget files), using part + extension like the existing screen.
+Nothing is committed.
+Verification
+Tool:
+the calibration RMS against WA is reported (target ≤ 0.35 mag);
+the multi-level sum matches FFT to < 0.05 mag;
+asset size is reported.
+Dart tests in test/features/sky_brightness/:
+kernel and elevation;
+LPR codec round trip on a synthetic file;
+golden: the real asset against lp_golden.json within 0.08 mag;
+cloud near/far monotonicity (remote sites darken under cloud, cities brighten);
+natural sky against F10.7;
+domes: a synthetic source gives the right bearing;
+Milky Way: the galactic centre is near the zenith at Melbourne in a June midnight, and below the horizon in December evenings;
+planner best window with a set moon.
+Commands: flutter analyze (no new issues beyond 107), flutter test test/core test/features, flutter build apk --debug, and report the APK size change.
+Sanity checks against lightpollutionmap.info, which the user can compare: Melbourne CBD ≈ 17–17.5 mag/arcsec², outer suburbs ≈ 19–20, Grampians/Wilsons Prom ≈ 21.5+.
+On a device: map raster and domes card render smoothly while walking; the tonight card fills in; works offline.
+What the user needs to do first
+Create a free Earthdata login, generate a LAADS DAAC token, and either set the user env var EARTHDATA_TOKEN (then restart VS Code) or save it to C:\Users\Lenovo\.earthdata_token.
+
+The downloads (5–20 GB of transfer, a few hours) run in the background, while I build Phases 2–7 against a small synthetic test file.
 --
 
 Cut API use: green flash re-request rule, sky-brightness cloud grid every 30 min
