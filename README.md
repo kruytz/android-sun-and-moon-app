@@ -9,6 +9,315 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 ---
 # 9 DEC 2026:
+Physics & geophysics additions (A all, B minus solar panels, C aurora)
+Context
+The user picked these from my suggestion list and asked for extra detail inside each option where it is useful:
+
+A, all: magnetic declination (WMM), air mass and extinction, solid-earth tide, local gravity, shadow and sundial tools.
+B, all except solar panel output: refraction and ducting from real weather, astronomical observing score, sunset colour forecast, rainbow and halo predictor, heat stress (WBGT).
+C, only: aurora and geomagnetic activity.
+Placement (user's choice): a new 5th tab, GEOPHYSICS, after Solar System, holding magnetic field, gravity, earth tide and aurora/space weather. The rest go on existing tabs:
+Solar tab: sun clock/shadow, air mass, refraction and ducting, sunset colour, rainbow/halo.
+Weather tab: heat stress.
+Solar System tab: observing score, plus planet magnitudes in the planet panel.
+Lunar tab: moon air mass and magnitude as seen.
+What exploration found
+
+Already done, reuse and do not duplicate:
+Refraction already uses real T/P/humidity/lapse: _applyAirForecast → _physics.setAtmosphere.
+The green-flash feature already covers sea-surface mirage and ducting.
+So "refraction from real weather" here means showing its effect: how far real refraction moves sunrise and sunset compared with the standard atmosphere, plus a refractivity / ducting profile from pressure-level data.
+Missing everywhere: equation of time, airmass, planet magnitudes, gravity, tides, magnetic field, aurora, WBGT. The wet-bulb danger rows already exist in AirMoistureCard.
+Ephemeris (lib/core/ephemeris): synchronous after init, cheap, Android-only.
+HorizontalPosition has decDeg, hourAngleDeg, geoDistanceKm, trueAltDeg and azimuthDeg.
+So all new physics must be pure Dart taking positions as parameters, which keeps it host-testable.
+Weather plumbing:
+weather_polling_logic.dart is at 246 lines and atmosphere_logic.dart at 249. A new group must not grow them, hence the refactor below.
+Air (10 variables) already has T2m, surface pressure, RH, T80m, cloud total/low/high and visibility.
+Live probes (2026-12-10):
+The Forecast API returns cloud_cover_mid, wind_speed_10m, wind_speed_250hPa, shortwave_radiation, temperature_/relative_humidity_925hPa/850hPa.
+
+The Air Quality API returns aerosol_optical_depth, dust.
+
+Multi-coordinate requests (latitude=a,b,c) return a JSON list.
+
+SWPC feeds that work (the old products/solar-wind/* paths now 404):
+
+Feed	What it gives
+products/noaa-planetary-k-index-forecast.json	list of {time_tag,kp,observed,noaa_scale}; observed plus 3-day predicted
+json/planetary_k_index_1m.json	{time_tag,kp_index,estimated_kp,kp}
+products/noaa-scales.json	R/S/G scales now plus probabilities for the next days
+products/summary/solar-wind-speed.json	[{proton_speed}]
+products/summary/solar-wind-mag-field.json	[{bt,bz_gsm}]
+json/geospace/geospace_dst_1_hour.json	6 KB, Dst
+json/ovation_aurora_latest.json	918 KB, coordinates:[[lon0..359, lat−90..90, prob]]
+WMM2025 coefficients and test values: official NOAA zip https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip (public domain). The coefficients will be embedded as a Dart const table.
+
+0. Shared plumbing
+New tab:
+dashboard_constants.dart: add _pgGeo = 4 and 'GEOPHYSICS' to _pageTitles.
+dashboard_scaffold._buildPage: add a case _pgGeo → _buildGeophysicsPage(). The dots and PageView already loop over _pageTitles.
+New WxGroup.sky (Forecast API, 10 variables = 1 call alone): cloud_cover_mid, wind_speed_10m, wind_speed_250hPa, shortwave_radiation, temperature_925hPa, relative_humidity_925hPa, temperature_850hPa, relative_humidity_850hPa, showers, precipitation_probability.
+Required: cloud_cover_mid.
+Level heights come from the hypsometric equation using surface pressure and T from the air group, so no geopotential variables are needed.
+Wanted whenever the app is in front and not in flight mode, because it feeds 4 tabs.
+Due when 3 h old or 10 km moved (skyAutoAge, skyMoveKm): convective/upper-air fields are smooth, and hourly data is PCHIP-interpolated between requests.
+When due together with air, the coordinator merges them: 20 variables = 2 calls.
+Cache wx_sky_cache[_tag].json. Also update the of/required/_cacheFile/endpoint switches, the sites _PlaceWx typedef, park/restore and _parkLateAnswer.
+UV group (Air Quality API): add aerosol_optical_depth, dust. That makes 4 variables, still 1 call; required stays the same. This feeds extinction, sunset colour and the observing transparency.
+Refactor to keep the polling files ≤ 250 lines.
+New dashboard part weather/logic/wx_extra_groups_logic.dart (extension _WxExtraGroups) holding:
+_addExtraGroupsIfDue(groups, now, at, {manual, rainPage}) (storm + sky)
+_extraNextDue(now)
+_extraFails
+_applyExtraAnswers(groups, r, loc)
+storm_source_logic.dart keeps its storm functions; the new part calls them.
+weather_polling_logic.dart / atmosphere_logic.dart replace their storm-specific lines with these calls, a net change of ≤ 0 lines.
+New sky_source_logic.dart mirrors storm: _skyWanted, _applySkyAnswer, keeping the nearby copy or falling back to the cache.
+weather_runtime.dart: add sky, skyFromCache, skyFails.
+Shared card styling: new public lib/core/ui/info_line.dart with InfoLine(label, value, {sub}) (the one-line FittedBox style from the planet panel) and CardShell(title, {trailing, child}) (dark 0xFF1E293B card, white10 border, letter-spaced header).
+Shared painter helper: new lib/core/ui/hourly_strip_painter.dart, a generic 24 h bar strip (values 0–1, colour callback, threshold ticks, paintTimeAxis). It generalises LightningStripPainter; that file stays, and is changed to delegate only if that is trivial.
+A. Offline physics (pure Dart, no network)
+A1. Magnetic field: lib/features/geomagnetic/
+data/wmm2025_coefficients.dart: const g/h/ġ/ḣ, n,m ≤ 12, epoch 2025.0, from the official COF.
+logic/wmm_model.dart: NOAA WMM technical-report algorithm. Geodetic → geocentric spherical coordinates, Schmidt semi-normalised associated Legendre functions, time-adjusted coefficients. Returns X, Y, Z, H, F, D (declination), I (inclination) and their annual change (ΔD/yr, ΔI/yr, ΔF/yr).
+logic/geomagnetic_coords.dart:
+centred-dipole pole from g10, g11, h11;
+geomagnetic latitude and longitude of the observer;
+bearing and distance to the geomagnetic pole;
+magnetic local time (approximate, from the subsolar point).
+models/magnetic_field.dart.
+presentation/widgets/magnetic_field_card.dart:
+D as "11.6° E: magnetic north is 11.6° east of true north", with rules for converting compass ↔ true bearings;
+sun and moon azimuth as compass bearings (az − D);
+I, H, F (nT), X/Y/Z;
+annual drift;
+geomagnetic latitude;
+a "compass unreliable" warning when H < 6000 nT (WMM caution zone; blackout below 2000);
+a validity note, 2025.0–2030.0.
+A2. Local gravity and Earth figure: lib/features/gravity/
+logic/normal_gravity.dart:
+Somigliana normal gravity on the WGS84 ellipsoid;
+second-order free-air height correction (NIMA TR8350.2) using ellipsoid height;
+centrifugal acceleration ω²R cosφ;
+geocentric radius and geocentric latitude;
+rotation speed ω·R·cosφ;
+Coriolis parameter 2Ω sinφ;
+1 m pendulum period.
+gravity_card.dart:
+g (m/s², 6 dp);
+the difference from standard 9.80665 in mGal and %;
+the latitude part versus the height part;
+"a 70.000 kg mass on a 45°-calibrated scale reads …";
+the tidal Δg range today (from A3);
+geoid undulation N and orthometric height (from the existing _geoidUndulation);
+distance to the Earth's centre, ground speed from rotation, Coriolis f.
+A3. Solid-earth tide: lib/features/earth_tide/
+logic/solid_tide_model.dart: IERS 2010 step-1, degree 2 and 3, in-phase, applied separately to the Moon and the Sun.
+Radial displacement uses h₂ = 0.6078, l₂ = 0.0847, h₃ = 0.292, l₃ = 0.015; north/east displacement too.
+Gravity change Δg uses the gravimetric factor δ = 1.16 (µGal).
+Inputs per body: geocentric Dec, hour angle and distance (HorizontalPosition has all three).
+logic/tide_series.dart:
+48 h at 10 min steps from a position callback (eph, or the existing Meeus fallback);
+next high and low, today's range;
+Moon versus Sun share;
+spring/neap indicator from Sun–Moon elongation.
+earth_tide_card.dart + painters/tide_curve_painter.dart:
+"Ground is +18.4 cm (up) now, rising";
+N/E mm;
+Δg µGal;
+a 48 h curve with now, highs and lows;
+Moon/Sun contributions;
+a note that ocean tides are not modelled.
+Refresh: recomputed every 10 min while the Geophysics tab is visible.
+A4. Air mass and extinction: lib/features/extinction/
+logic/air_mass.dart: Kasten–Young 1989 on apparent altitude, pressure-scaled to station pressure; null below −1°.
+logic/extinction_model.dart: V-band k from three parts:
+Rayleigh: 0.1451 · p/1013.25;
+ozone: 0.016;
+aerosol: 1.086 · AOD₅₅₀ from CAMS, else the Light Quality slider's _aod550.
+Also: Δm = kX, transmitted %, the per-component split, and blue (450 nm) versus red (650 nm) transmission giving the reddening (colour change).
+logic/planet_magnitude.dart: Mallama & Hilton 2018 V magnitudes. Phase angle comes from r, Δ and elongation; Saturn uses the ring tilt from the geocentric ecliptic position (Meeus ch. 45 pole). Also the illuminated fraction.
+UI:
+Solar tab: air_mass_card.dart with the Sun's X, dimming, transmitted %, component bars and reddening.
+Lunar tab: LUNAR METRICS gains "Air mass" and "Mag seen (V)", i.e. the existing MoonOrientation.apparentMagnitude + kX.
+Planet panel: a new _pair row: MAG "−2.1 → −1.6 seen" and PHASE "93 % lit, α 21°".
+Solar System gets AOD/pressure through new optional SolarSystemPage params.
+A5. Sun clock, shadows, analemma: lib/features/sun_clock/
+logic/solar_time.dart:
+Meeus low-precision Sun (≈0.01°): equation of time, apparent and mean solar time, clock − solar time;
+equinoxes and solstices (Meeus ch. 27, with periodic terms; accurate to about a minute);
+day length and its change from yesterday;
+analemma points (sun alt/az at the same clock time daily for one year).
+logic/shadow.dart: shadow length and direction for an object height, and the length ratio. It also gives the times today when your shadow is shorter than your height, the "shadow rule" for high UV that links to the UV card.
+sun_clock_card.dart:
+EoT "+11 m 32 s (sundial fast)";
+solar noon (existing _lastJdNoon) and solar time now;
+next equinox or solstice with countdown;
+day length ±;
+shadow now for a selectable height (1 m / 1.7 m / 10 m);
+shadow direction and compass bearing (with D from A1);
+shortest shadow today;
+the "shadow shorter than you" window.
+painters/analemma_painter.dart: a year analemma at the current clock hour with today marked, plus a small EoT-over-the-year curve.
+B. Weather-driven physics (sky group + air + uv aerosols)
+B1. Refraction and ducting: lib/features/refraction/ (Solar tab)
+logic/refractivity.dart:
+N = 77.6 P/T + 3.73e5 e/T² (ITU-R P.453) at three heights: surface (air T2m/RH/P), 925 and 850 hPa (sky). Level heights come from the hypsometric equation.
+dN/dh per layer, classed as: sub-refractive (> 0), normal (0 to −79), super-refractive (−79 to −157) or ducting (≤ −157 N/km).
+k-factor, radio horizon and optical horizon for the eye height (green-flash eye choices).
+The near-surface 2 m → 80 m lapse class (existing WxSnapshot.lapseKPerM): super-adiabatic → inferior mirage; inversion → looming / superior mirage.
+logic/refraction_shift.dart:
+refraction at the horizon with real T/P versus the standard 34.5′ (via the existing calculateRefraction when available, else Bennett with a T/P factor);
+the sunrise/sunset time shift, Δt = Δr / (dh/dt) with dh/dt = 15°/h · cosφ cosδ sinH.
+refraction_card.dart:
+real refraction now;
+sunrise/sunset shift ("today's sunset is 38 s later than the almanac");
+the dN/dh profile table and class;
+next 24 h ducting hours on the hourly strip;
+mirage tendency;
+a pointer to the green-flash card for the sea-surface ray trace.
+B2. Astronomical observing score: lib/features/observing/ (Solar System tab, top)
+logic/observing_model.dart: hourly factors, each 0–1.
+Cloud: 1 − weighted max(low, mid, high·0.6).
+Transparency: AOD, plus RH at 850 hPa.
+Seeing (estimated arcsec and a 1–5 class): from the 250 hPa jet speed (main term), 10 m wind, and the 925→850 lapse.
+Darkness: sun < −18 gives 1, scaled through twilight; minus moon altitude × illumination.
+Dew risk: T − Td, with Td from Magnus using T and RH from air.
+logic/observing_assessor.dart: tonight from dusk to dawn (sun/moon hourly from eph, ≈30 native calls). Gives the best 2-hour window, hours ≥ 60, and the limiting factor.
+observing_card.dart:
+score now / tonight's best;
+an hourly strip;
+factor lines: cloud, transparency, seeing "≈1.8″ (jet 140 km/h)", darkness, dew;
+a caveat that seeing is a proxy estimate.
+Computing it: a dashboard part observing_logic.dart computes it when sky/air/uv change or every 10 min, and passes it into SolarSystemPage(observing: …).
+B3. Sunset / sunrise colour: lib/features/sunset_colour/ (Solar tab)
+data/sunset_sky_service.dart:
+one multi-coordinate Forecast request: cloud_cover_low,mid,high at 50, 150 and 300 km along the next event's azimuth (≈3 calls);
+points from Geodesy.direct;
+only while the Solar tab is visible and the next sunrise/sunset is within 12 h;
+refreshed when 3 h old, after a 10 km move, or when the event changes;
+held in memory.
+logic/sunset_colour_model.dart: a heuristic 0–100 score.
+Canvas: high/mid cloud overhead, best at 30–70 %.
+Horizon gap: clear low/mid cloud toward the sun (the light path).
+Low-cloud block at the observer.
+Aerosol: moderate AOD 0.05–0.3 is best; heavy haze mutes colours; dust tints them.
+Humidity penalty.
+Output: label (Vivid / Good / Some colour / Muted / Grey) and a reason text.
+The peak-colour window runs from the event to civil twilight (existing twilight ranges).
+sunset_colour_card.dart: next event, score, factor lines, a mini cross-section (observer → 300 km) of cloud layers, and the best-viewing times.
+B4. Rainbow and halo: lib/features/sky_optics/ (Solar tab)
+logic/optics_geometry.dart:
+Rainbows: primary 42° and secondary 51° around the antisolar point; top of the bow = 42 − sun altitude; visible windows today (sun altitude < 42° / < 51°); direction.
+Halos:
+22° and 46° halos;
+sun dogs at 22° plus the altitude-dependent offset, visible when sun altitude < 60°;
+circumzenithal arc (sun 5–32°);
+circumhorizontal arc (sun > 58°);
+upper tangent arc.
+Moonbow and moon halo use the same geometry with the moon (illumination > 50 %).
+logic/optics_outlook.dart: next 24 h likelihood.
+Rainbow = geometry × shower/precipitation probability × sun visible (shortwave versus a clear-sky estimate, low cloud).
+Halo = cirrus (high 20–90 %) × low/mid not blocking.
+rainbow_halo_card.dart + painters/sky_optics_painter.dart: a small sky dome showing the sun, the antisolar point and the arcs; lines for "Rainbow: possible 16:40–19:10 toward ESE, top 18°"; halo/sun-dog/CZA lines; best times.
+B5. Heat stress: lib/features/heat_stress/ (Weather tab, after the air-moisture card)
+logic/wbgt_model.dart: outdoor WBGT = 0.7 Tnw + 0.2 Tg + 0.1 Ta.
+Inputs: T and RH (air), 10 m wind scaled to 2 m, shortwave radiation (sky), sun zenith.
+Tg: Dimiceli et al. 2011 explicit globe temperature, with the direct/diffuse split estimated from shortwave versus clear-sky.
+Tnw: Stull wet-bulb plus the Hunter–Minyard radiation/wind adjustment.
+Both sun and shade values (S = 0).
+logic/thermal_indices.dart: NWS heat index (Rothfusz + adjustments), humidex, and wind chill (Environment Canada, when T ≤ 10 °C and wind > 4.8 km/h).
+heat_stress_card.dart:
+WBGT sun and shade with the flag category (< 27.8 green, 27.8–29.4 yellow, 29.4–31.1 red, 31.1–32.2 very high, > 32.2 black) and activity guidance;
+a 24 h strip and the peak time;
+heat index, humidex, wind chill;
+a note that this is a model estimate.
+C. Aurora and space weather: lib/features/aurora/ (Geophysics tab)
+data/swpc_service.dart:
+The small feeds (Kp forecast, 1-min Kp, scales, wind speed, mag field, Dst), fetched in parallel. Headers use kHttpUserAgent, timeout 10 s.
+OVATION is fetched separately and parsed in Isolate.run (data/ovation_parser.dart). It keeps only the observer's cell and the cells within about 1200 km on the poleward side.
+Disk cache space_weather_cache.json, written via a tmp file then renamed, so the app shows the last data with its age when offline.
+When:
+only while the Geophysics tab is visible, the app is in front and flight mode is off;
+small feeds every 15 min (they update each minute);
+OVATION every 30 min;
+manual refresh with a 5 min cooldown;
+backoff like the weather requests.
+Dashboard part aurora_polling_logic.dart.
+logic/aurora_assessor.dart:
+Overhead probability: the OVATION cell.
+On the horizon: the max over cells visible from here. Aurora at about 110–300 km height is visible up to roughly 1000 km away, taking each cell's elevation angle above the horizon.
+The Kp needed for here, from the geomagnetic latitude (A1) using the oval-edge relation.
+The direction to look: the bearing to the geomagnetic pole (south in the southern hemisphere).
+"Can you see it now" = aurora × darkness (sun < −12°) × clear sky (air cloud cover) × moon penalty.
+Best hours tonight, from the Kp forecast.
+aurora_card.dart: chance overhead and on the horizon, direction, Kp now (1-min estimate), Kp needed here, and the visibility factors.
+space_weather_card.dart + painters/kp_forecast_painter.dart:
+G/S/R scales now and the next 3 days' probabilities;
+a Kp 3-day bar chart with a "your threshold" line;
+solar wind speed, Bt, Bz (south = favourable), Dst;
+impacts in plain words: GPS accuracy degradation at G3+, which matters for this app's position, and HF radio blackout from R.
+Geophysics tab
+Dashboard part lib/features/geophysics/presentation/geophysics_page.dart, _buildGeophysicsPage().
+
+Cards in order: aurora, space weather, magnetic field, earth tide, gravity.
+logic/geophysics_logic.dart (part):
+recomputes magnetic and gravity values when the location moves more than 1 km or the site changes;
+recomputes the tide every 10 min;
+starts and stops aurora polling in _onPageShown.
+Constraints
+Files ≤ ~250 lines.
+Models, logic, data and widgets are kept in separate files.
+Each feature gets a barrel.
+Dashboard hooks use part + extension.
+No existing logic is removed.
+Nothing is committed.
+Order of work
+Plumbing.
+A1–A5.
+B1–B5.
+C.
+After each step, run flutter analyze and the tests.
+
+Verification
+Unit tests (test/features/<feature>/…):
+
+WMM: all official WMM2025_TestValues points, with D and I within 0.01° and F within 1 nT.
+Gravity: equator 9.7803253359, pole 9.8321849378; the free-air gradient is about −0.3086 mGal/m.
+Tide: with the Moon at the zenith at its mean distance, radial ≈ +0.6078 × 0.358 m ≈ +21.8 cm and about −11 cm at 90°. Δg is about −110 µGal at the sub-lunar point.
+Solar time:
+EoT on 2026-02-11 ≈ −14.2 min and on 2026-11-03 ≈ +16.4 min;
+the 2026 March equinox and June solstice within 2 min of the published times;
+the analemma closes after one year.
+Air mass: X(90°) = 1, X(0°) ≈ 38.1; Δm = kX.
+Planet magnitudes: Venus ≈ −4.4 near greatest elongation; Jupiter ≈ −2.9 at opposition; Saturn's rings brighten it.
+Refractivity: a standard atmosphere gives ≈ −40 N/km (normal); a strong moist inversion → ducting.
+Optics: rainbow top = 42 − sun altitude; the window ends at sun altitude 42°.
+WBGT: shade ≤ sun; values rise with T, RH and radiation, fall with wind; spot check against published reference values to about ±1 °C.
+Heat index: matches NWS table points.
+Observing and sunset colour: monotonic in each factor.
+Aurora:
+an OVATION fixture parse;
+the visible-cell maximum;
+the hemisphere direction;
+the Kp threshold.
+Plumbing:
+sky + air due together → 2 calls / 20 variables, sky alone → 10;
+the uv group now has 4 variables;
+forecast groups stay disjoint;
+sky policy is 3 h / 10 km.
+Commands: flutter analyze (no new issues beyond 107), flutter test test/core test/features, flutter build apk --debug.
+
+On a device:
+
+5 dots and a GEOPHYSICS tab.
+Melbourne declination ≈ +11.7° E.
+Earth tide curve swings about ±20–30 cm.
+Aurora card fills (look south) and logcat shows SWPC requests only while that tab is open.
+The Solar tab shows the new cards.
+One merged air + sky request at start-up.
+--
 The lightning chance is built and sits on the Weather tab, right under the precipitation card. Analysis shows nothing new (107 issues, as before), all 85 tests pass, and the debug APK builds. I haven't tried it on a phone yet.
 
 **When the data is fetched**
