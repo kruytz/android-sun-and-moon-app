@@ -9,7 +9,40 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 ---
 # 9 DEC 2026:
+The lightning chance is built and sits on the Weather tab, right under the precipitation card. Analysis shows nothing new (107 issues, as before), all 85 tests pass, and the debug APK builds. I haven't tried it on a phone yet.
 
+**When the data is fetched**
+- A new 6-variable request: CAPE, CIN, lifted index (LI), and vertical velocity at three heights (850, 700 and 500 hPa).
+- **Only while the Weather tab is showing**, the app is open and flight mode is off, same as rain.
+- **Every 3 h, or after you move 10 km.** CIN and LI come only from the GFS model, which updates every 6 h, and these values change little over short distances. Fetching every 90 min like rain would mostly return the same numbers.
+- **Combined with rain when both are due:** one request of 16 variables, about 1.6 Open-Meteo calls instead of 2. Otherwise rain on its own still costs 1 call.
+- The Weather tab's refresh button includes it (at most once per 15 min). If the app is offline it uses the copy saved within 100 km. Each saved city keeps its own copy.
+
+**How the chance is calculated** ([lightning_model.dart](lib/features/weather/logic/lightning_model.dart))
+It multiplies three factors, each from 0 to 1. This is the usual "ingredients" approach to thunderstorms: unstable air, nothing holding it down, and something lifting it.
+- **Instability (I):** from CAPE and LI together. CAPE of 500 J/kg gives 0.5 and 1000 gives 0.8; LI of −2 gives 0.5 and −4 gives 0.84.
+- **Cap (C):** how strongly CIN holds the air down. CIN of 100 J/kg halves the chance; 200 cuts it to a fifth.
+- **Lift (L):** the strongest upward motion of the three heights. It never drops below 0.3, because daytime heating can start storms the model can't see.
+- **Chance = I × C × L**, capped at 95 %.
+
+I checked the data live first:
+- Positive vertical velocity means rising air: at Darwin it lines up with the rainy hour.
+- CIN comes back as a positive number.
+- **Melbourne now:** stable air, so the chance is about 0 %.
+- **Darwin:** roughly 45–90 % hour to hour, depending on lift.
+
+**What the card shows** ([lightning_card.dart](lib/features/weather/presentation/widgets/lightning_card.dart))
+- The chance now, in % with its class colour, and what is holding it down, e.g. "capped (CIN 180 J/kg)" or "stable (LI +6.1)".
+- CAPE, CIN, LI and the upward motion, one line each with the detail on the right.
+- A 24-hour bar strip with lines at 15 % and 40 %.
+- The peak and its time, the hours at or above 15 % and 40 %, and when it first reaches 40 %.
+- A 24-hour "chance of any" figure. This is an upper limit, since neighbouring hours aren't independent.
+- The time of the CAPE maximum.
+
+**Caveat:** this is a rule of thumb, not a forecast checked against real lightning detection. The thresholds are standard forecasting ones, but the percentages aren't calibrated, and the card says so. At places like Darwin, where storms happen almost daily, the hourly values are on the high side.
+
+Nothing is committed. [1430]
+---
 All three edits are in. Analysis is clean (107 issues, one fewer than before, none new), all 77 tests pass, and the debug APK builds. I haven't checked the new layouts on a phone yet.
 
 **1. UV on the Weather tab**
