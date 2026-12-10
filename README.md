@@ -9,6 +9,31 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 ---
 # 9 DEC 2026:
+
+All three edits are in. Analysis is clean (107 issues, one fewer than before, none new), all 77 tests pass, and the debug APK builds. I haven't checked the new layouts on a phone yet.
+
+**1. UV on the Weather tab**
+- The UV card is now at the top of the Weather tab, with the rain cards below it. The card itself is unchanged, including its notes for flight mode and eclipses. It now lives in [uv_section.dart](lib/features/uv/presentation/uv_section.dart).
+- The UV card and the rain cards each keep their own refresh button.
+- In flight mode the Weather tab still shows the UV card, followed by the "rain paused" message.
+- The Solar tab now starts with the azimuth/altitude row.
+
+**2. Tab order**
+- The tabs are now **Weather → Solar → Lunar → Solar System**. I kept Solar System last because your order only listed three of the four tabs.
+- The order is set in one place, [dashboard_constants.dart](lib/features/dashboard/state/dashboard_constants.dart), and the pages, titles, dots and rain polling all follow it.
+- Because Weather is now the first tab, rain data is fetched at launch together with the air data, in one request. Before, it was only fetched when you swiped to Weather. It still stops refreshing when you leave the tab.
+
+**3. Planet selection** ([planet_select_menu.dart](lib/features/solar_system/presentation/widgets/planet_select_menu.dart), [planet_panel.dart](lib/features/solar_system/presentation/widgets/planet_panel.dart))
+- **Menu:** tap "PLANETS ▾" to tick planets on and off. The menu stays open while you tick, and has All and None. The bar shows a coloured dot for each selected planet and a count (e.g. 3/7).
+- **Saved:** your selection is kept after a restart. All seven are shown the first time.
+- **Compact panel:** the selected planets share one card, in order from the Sun. Each value is on one line with its detail on the right, for example `RISE 05:12:33  ESE 112.3°`, `ELONG 45.12°  angular distance from Sun`, `DIST 1.2345 AU  light-time 10.32 min`. Lines shrink slightly rather than wrap if space is tight.
+- **Same data:** every value and its precision is unchanged, and the Yallop table below still covers all the planets.
+
+Each planet takes about 9 short lines, so roughly 3 or 4 selected planets fit on screen without scrolling. With all 7 selected you'll still need to scroll.
+
+Nothing is committed.
+[1420 hr]
+--
 Both kinds of UV now come from Open-Meteo, and they come from a better model. The app now takes UV from the **Air Quality API**, which runs on CAMS (the Copernicus Atmosphere Monitoring Service), instead of from the Forecast API. That gives both the cloud-affected UV (`uv_index`) and the clear-sky UV (`uv_index_clear_sky`).
 
 **Why it showed 8.2:** the Forecast API's UV comes from only one model, GFS; the other models return nothing. For Melbourne today GFS gave a clear-sky peak of only 9.3, at 14:00, which is about 45 minutes after solar noon. Its values are also averages over the preceding hour. CAMS gives a clear-sky peak of 12.25 at 13:00 (12.45 tomorrow). That matches the 12.3 you saw and the time of solar noon.
