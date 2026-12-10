@@ -4,10 +4,144 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 
+# 9 DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
+---
 # 9 DEC 2026:
-1. reviewing integration of real-world, updated, light pollution data into the map
 
+The Weather page and the new request schedule are built. The debug APK builds, the analyzer shows no new errors or warnings, and all 43 core and feature unit tests pass, but I haven't run it on a phone yet.
 
+**What changed in the Open-Meteo traffic**
+- **Two requests of exactly 10 variables each**, so each counts as one Open-Meteo call:
+  - **Air:** the existing 10 variables, now fetched as an hourly forecast instead of "current" values. It covers the app's physics (refraction, rise/set times), the UV meter and the sky readouts on every page.
+  - **Rain:** dew point, apparent temperature, wet-bulb, vapour pressure deficit, precipitation probability, precipitation, rain, showers, snowfall and snow depth.
+  - Temperature and humidity aren't requested a second time; the Weather page reads them from the air request.
+- **Your thresholds, for both requests:**
+  - an automatic update when the data is 1.5 hours old;
+  - a 15-minute cooldown on manual refresh (both refresh buttons now show the wait in minutes);
+  - an update after you move 2.5 km in any direction.
+- **Only when needed:**
+  - Air is fetched only while the app is open.
+  - Rain is fetched only while the Weather page is on screen. Swiping back and forth within 1.5 hours costs nothing.
+  - If both are due together, they go as one request, and a request already in progress is joined rather than sent again.
+- **Between fetches**, the hourly values are interpolated with PCHIP, so temperature, pressure and the UV curve still change smoothly. The physics refreshes every 15 minutes with no network call.
+- **Height changes no longer trigger a request.** Temperature and pressure are adjusted to your height locally, using the 6.5 K/km lapse rate and the hypsometric equation.
+- **Result:** air requests drop from up to about 96 a day to about 16, plus moves and manual refreshes.
+- **Unchanged:** flight mode keeps its 2-minute requests, because a 2.5 km rule would fire every ~11 seconds at cruise speed. It makes no rain requests. The green-flash feature's sea-air requests are also unchanged.
+
+**The Weather page (4th swipe page)**
+- **Precipitation:**
+  - a one-line headline, e.g. "Light showers now · 1.2 mm/h (70 %) — easing by 15:00" or "Dry for the next 12 h";
+  - the rate now and the chance, with a light / moderate / heavy / violent class;
+  - the model's split into rain, showers and snow;
+  - a rain/snow check from the wet-bulb temperature, and a freezing-rain warning;
+  - expected totals for the next 1, 3, 6 and 12 hours, and when it starts or stops.
+- **Next 24 h chart:**
+  - bars for the hourly totals (snow in its own colour);
+  - the PCHIP histospline line, whose area under each hour equals that hour's total exactly and which never goes negative;
+  - the chance of precipitation.
+- **Air moisture:** temperature, feels-like, humidity, dew point and how far the air is from saturation, wet-bulb with heat-stress warnings, vapour pressure deficit, and snow depth with its 12-hour change.
+- **Offline:** it shows the saved forecast from within 100 km, labelled as saved.
+
+**Things to know**
+- **Sun page refresh button:** it now waits 15 minutes between presses instead of 15 seconds.
+- **Missing values:** if Open-Meteo leaves out a rain variable for your location, that row shows "--". Only precipitation is required.
+- **Phone checks:** each request writes an "Open-Meteo: N vars [air, rain]" line to the device log. Check one air request at start-up, one rain request when you first open the Weather page, and nothing more until 1.5 hours pass or you move 2.5 km.
+- **Commits:** everything since the snapshot commit is still uncommitted.
+
+**Files** (new unless marked):
+- Core math:
+  - `lib/core/math/hourly_point_curve.dart`
+  - `lib/core/math/hourly_mean_curve.dart` (changed: adds window totals)
+- Weather data and models:
+  - `lib/features/weather/data/wx_variables.dart`
+  - `lib/features/weather/data/wx_service.dart` (changed)
+  - `lib/features/weather/models/wx_hourly_data.dart`
+  - `lib/features/weather/models/precipitation_assessment.dart`
+  - `lib/features/weather/models/wx_snapshot.dart` (changed)
+- Weather logic:
+  - `lib/features/weather/logic/wx_refresh_policy.dart`
+  - `lib/features/weather/logic/wx_fetch_coordinator.dart`
+  - `lib/features/weather/logic/air_height_correction.dart`
+  - `lib/features/weather/logic/precipitation_assessment_logic.dart`
+  - `lib/features/weather/logic/weather_polling_logic.dart` (changed)
+  - `lib/features/weather/logic/atmosphere_logic.dart` (changed)
+- Weather state: `lib/features/weather/state/weather_runtime.dart`
+- Weather page and widgets:
+  - `lib/features/weather/presentation/weather_page.dart`
+  - `lib/features/weather/presentation/widgets/wx_refresh_bar.dart`
+  - `lib/features/weather/presentation/widgets/precip_outlook_card.dart`
+  - `lib/features/weather/presentation/widgets/precip_chart.dart`
+  - `lib/features/weather/presentation/widgets/air_moisture_card.dart`
+  - `lib/features/weather/presentation/painters/precip_chart_painter.dart`
+- Changed wiring:
+  - `lib/features/weather/weather.dart`
+  - `lib/features/dashboard/presentation/dashboard_screen.dart`
+  - `lib/features/dashboard/presentation/dashboard_scaffold.dart`
+  - `lib/features/dashboard/state/dashboard_state.dart`
+  - `lib/features/dashboard/state/dashboard_constants.dart`
+  - `lib/features/dashboard/logic/dashboard_lifecycle_logic.dart`
+  - `lib/features/uv/presentation/widgets/uv_meter_content.dart`
+- Tests:
+  - `test/core/math/hourly_curves_test.dart`
+  - `test/features/weather/weather_test.dart`
+  - `test/features/uv/uv_science_test.dart` (changed)
+---
+All six values are now on the Moon tab, and the drawing shows them. The debug APK builds with the new native function. I haven't run it on a phone yet.
+
+**What the Moon tab shows**
+- **Lunar metrics card:** apparent magnitude V and absolute magnitude H (+0.21). The apparent magnitude needs no internet, because it comes from the Sun–Moon–you geometry in the bundled ephemeris. So you always see it; only H is shown if the new native part is missing.
+- **New "Lunar orientation" card:**
+  - bright limb angle χ, plus where the lit edge points in your sky (e.g. "lit edge 35° left of straight up");
+  - parallactic angle q;
+  - axis position angle P, for your location and for the Earth's centre;
+  - libration: optical, physical, total from the Earth's centre, and total from where you stand (this adds up to about 1° of daily wobble);
+  - sub-solar point (latitude and longitude), colongitude, and the sunrise and sunset lines on the Moon.
+
+**The drawing** replaces the old phase icon:
+- The maria and bright craters are placed using the libration and P. The edge maria (Marginis, Smythii, Australe, Humboldtianum, Orientale) appear only when the libration tips them toward you.
+- The dark side is drawn from the sub-solar point.
+- The whole picture is turned by the parallactic angle so it matches how the Moon hangs in your sky. Tap it to switch to celestial north up.
+- Markers: the bright limb (▲), P, celestial north, the zenith, the sub-solar point, the Moon's (0°, 0°) centre point, and the lunar equator and prime meridian.
+
+**How it's calculated and checked**
+- **Libration, P and the sub-solar point:** standard formulas (Meeus, *Astronomical Algorithms* ch. 53) fed with the app's DE442s positions. I checked them two ways in a desktop test:
+  - They reproduce the book's worked example exactly (l = −1.23°, b = +4.20°, P = 15.08°).
+  - Over 2024–2027 they agree with the IAU 2009 lunar rotation model, a completely separate method, to within 0.03°.
+- **Bright limb χ:** matches the lit side of the drawing to within 0.005°.
+- **Magnitude:** uses the USGS ROLO lunar model (Kieffer & Stone 2005, 553.8 nm band) rather than a simple brightness-versus-phase rule. It accounts for libration and which side is lit, so a first quarter comes out slightly brighter than a last quarter.
+  - Full moon comes out at about −12.6 and a half moon at about −10.3, within 0.15 of the classical Allen phase formula.
+  - The model only covers phases up to 97°. For thinner crescents it continues with Allen's formula from that point.
+  - It doesn't dim the Moon during eclipses, and the page says so.
+**Files** (new unless marked):
+- Native:
+  - `android/app/src/main/cpp/moon_orientation.cpp`
+  - `android/app/src/main/cpp/CMakeLists.txt` (changed)
+- Core FFI:
+  - `lib/core/physics/physics_engine_moon.dart`
+  - `lib/core/physics/physics_engine.dart` (changed)
+  - `lib/core/physics/physics_engine_bindings.dart` (changed)
+  - `lib/core/physics/physics_ffi_types.dart` (changed)
+- Models and data:
+  - `lib/features/moon/models/moon_orientation.dart`
+  - `lib/features/moon/models/lunar_surface_feature.dart`
+  - `lib/features/moon/data/lunar_surface_features.dart`
+- Logic:
+  - `lib/features/moon/logic/moon_disc_projection.dart`
+  - `lib/features/moon/logic/moon_orientation_format.dart`
+- Drawing and card:
+  - `lib/features/moon/presentation/moon_disc/moon_disc_view.dart`
+  - `lib/features/moon/presentation/moon_disc/moon_disc_painter.dart`
+  - `lib/features/moon/presentation/moon_disc/moon_disc_markers.dart`
+  - `lib/features/moon/presentation/moon_disc/moon_disc_legend.dart`
+  - `lib/features/moon/presentation/moon_orientation_card.dart`
+- Changed wiring:
+  - `lib/features/moon/presentation/moon_page.dart`
+  - `lib/features/moon/moon.dart`
+  - `lib/features/dashboard/state/dashboard_state.dart`
+  - `lib/features/sun/logic/solar_state_logic.dart`
+- Tests: `test/features/moon/moon_disc_projection_test.dart`
+
+---
 Here are ideas that build on what your app already does (precise Sun and Moon positions, ray-traced refraction, live weather, maps and paths), roughly in order of how well they fit.
 
 **Big wins for a precision app**
