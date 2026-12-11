@@ -6,7 +6,44 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
 
+11 DEC2026:
+The sky screen now opens without GPS. The saved map, routes A–D, dark sky along route (with "Now" or a set departure) and the path view all work offline or underground. All 298 tests pass, the analyzer shows no new issues, and the APK builds. I haven't tested it on a phone, so the sensor parts (step detector, compass, satellite status) are untested on real hardware. Nothing is committed.
 
+**What was wrong:** the sky screen and street-map buttons did nothing until the app had a GPS fix and weather data. On startup the app waited up to 20 s for a fix, then for a fix that might never come. With location off or permission denied it never got a position at all.
+
+**What happens now:** the app uses its best estimate straight away and keeps trying for GPS in the background. The first real fix replaces the estimate and the weather is fetched again for the real place. Estimates, best first:
+
+1. **Dead reckoning:** after 20 s without GPS, if the last fix is under 30 min old, the position moves with your steps. It uses the phone's step detector (asks once for "Physical activity" permission, falls back to the accelerometer), the compass corrected to true north, and the barometer for floors. The uncertainty grows as you walk; it stops after 3 km or 45 min.
+   - **In a vehicle** (last speed above 3 m/s, e.g. an underground train), it doesn't count steps. It shows the last fix with an uncertainty that grows with speed × time.
+2. **"I am here" pin:** long-press the sky map, then confirm. The accuracy comes from the zoom level. It lasts until a real fix arrives (or 12 h) and can be cleared from the header or the map.
+3. **Last stored fix:** the app now saves its own last fix to a file, so it survives reboots. It also reads Android's last known location from every provider, not just one. A fix taken in another time zone is skipped, because the phone has travelled.
+4. **Saved offline path or map:** used only if it fits the phone's current time zone.
+5. **Time zone city**, or the **SIM country** if the zone is generic (UTC). These are coarse (±500 km or more).
+6. **Nothing at all:** you're asked to type coordinates. If you skip, the screen still opens, and routes with typed stops still work.
+
+**Where you'll see it:**
+- The header gets an amber line such as "LAST FIX · ±20 m · 2 h old · GPS: no satellites (indoors / underground?)".
+- The sky map's position line shows the source and its uncertainty.
+- A "My location" route stop says where its position comes from. With a coarse source it suggests typing the stop instead.
+
+**GPS itself:**
+- Satellite counts are shown while there's no fix, so you can tell "underground" from "weak signal".
+- If the usual location provider fails, or doesn't deliver while satellites are being used, the app switches to Android's own GPS provider.
+
+**Limits:**
+- Dead reckoning follows the direction the phone points. With the phone in a pocket or bag the direction can be wrong, though the uncertainty shown allows for 15° or more of heading error.
+- When online without GPS, weather is fetched for the estimated place and refreshed at the first real fix. That's the same as the app's existing last-known-position behaviour.
+- The time-zone and country table was built once, while developing, from the IANA tz database by a new script (`tools/tz/gen_tz_coordinates.py`). The app never downloads it.
+- I didn't add a test for opening the sky screen with no weather data yet, because that code is private to the dashboard. It's covered by the analyzer only.
+
+**What to check on the phone:**
+- **Airplane mode, cold start indoors:** the "LAST FIX" line appears at once and the sky screen opens with the saved map, routes and dark sky along route.
+- **Location switched off:** the same, with a stored-fix or time-zone label.
+- **Walking indoors with GPS lost:** "DEAD RECKONING" appears and the position moves with your steps.
+- **Long-press on the map:** sets the pin.
+- **Going outside:** the live fix takes over.
+
+New code is in [lib/features/location/](lib/features/location/), with the Android side in [LocationFallbackChannel.kt](android/app/src/main/kotlin/com/arse/precision_sun_tracker/LocationFallbackChannel.kt). The tests are in [test/features/location/](test/features/location/).
 ---
 # 9 DEC 2026:
 
