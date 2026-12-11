@@ -7,6 +7,41 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
 
 11 DEC2026:
+
+v4.1.0:
+I fixed everything from the review except the backup item (S4), which you declined. All 347 tests pass (8 of them new, written for these bugs), the analyzer is unchanged at its 106 old issues, and the debug APK builds. Nothing has been tried on a phone yet, and the changes aren't committed.
+
+**Blockers fixed**
+- **False "seek shelter" pressure warnings:** a quick height change the satellites didn't see used to read as a storm. Examples are a lift, stairs indoors, a drive uphill while the app was closed, or climbing in a plane before flight mode. Two changes:
+  - The trend now treats a sudden jump as a height change and removes it: more than 2 hPa within 15 minutes, or a rate faster than 6 hPa per hour. Real weather is never that fast, and a test confirms a genuine fall of 4 hPa in 3 hours still shows "storm risk".
+  - After reopening the app, the first pressure reading waits for a fresh satellite fix, up to 2 minutes.
+- **Offline weather stuck on old data:** with the app open, the rain, storm, sky, UV, air-quality and upper-air cards kept any forecast within 100 km, even after it ran out, and never switched to a nearer trip-pack point. Now a trip-pack point is only kept within its own radius, and expired data is replaced by the saved copies. Sea data is the exception: past its end it still feeds the tide prediction, so it's kept.
+
+**Should-fix items fixed**
+- **Coasting from an old state (S1):** after pausing, or returning from a saved city, the app could "drive on" from a speed measured before the pause. The vehicle tracking now resets in both cases.
+- **Coasting into a garage (S2):** by road, coasting now needs more than 29 km/h. A car slowing into an underground car park or a train stopping no longer drifts on. Aircraft are unaffected.
+- **Night departures (S3):** leaving at 02:00 used to show "10 h after dusk, leave by yesterday". It now says "It is already dark at B when you leave: you arrive in the dark at any speed (light there again Fri 06:12)".
+- **Freeze while saving a trip pack (S5):** reading, merging and writing the forecast data now happens in the background instead of on the screen's thread. The helper functions moved to a new file, [trip_pack_assembly.dart](lib/features/trip_pack/data/trip_pack_assembly.dart).
+
+**Smaller fixes**
+- Starting step-based tracking twice could leave the compass and step sensors running (battery drain). It now stops any earlier run first.
+- A trip pack read that was in progress while a new pack was saved could hide the new pack until a restart. Fixed.
+- The hotspot filter now drops only phones' default hotspot names, so places like "Galaxy Hotel" or "Pixel Cafe" can still be learned.
+- The Wi-Fi/cell map is now saved in the background when the app is paused.
+- The route daylight block no longer breaks on an empty stop list, and stops past D get letters too.
+- The live "standing still: averaged" line is no longer amber like a warning.
+- The flight-lock message that still said "275 km/h" now matches the new rule.
+
+**Not changed (S4):** Android's default backup still copies the saved fixes, pins and the Wi-Fi/cell map to your Google Drive backup. The app's text describing the Wi-Fi/cell map as staying on the phone is therefore not quite true.
+
+**To check on the phone:**
+1. Ride a lift 10 or more floors: the pressure card should stay "steady".
+2. Pause the app, drive somewhere, then reopen it indoors: no "COASTING" line should appear.
+3. Set a 02:00 departure: you should see the "already dark" message.
+4. Offline with a trip pack, set the pin 60 km further along the route: rain and storm should show the nearer point.
+----
+
+
 All four offline-traveller additions are built. The analyzer is unchanged at 106 issues (all old ones), all 325 tests pass, and the debug APK built (`build/app/outputs/flutter-apk/app-debug.apk`). Nothing has been tried on a phone yet, and the trip pack download has never run against the real Open-Meteo servers. Nothing is committed.
 
 **1. Trip pack** (on the sky screen's route card)
