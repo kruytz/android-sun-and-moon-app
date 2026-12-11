@@ -7,6 +7,42 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
 
 11 DEC2026:
+All four offline-traveller additions are built. The analyzer is unchanged at 106 issues (all old ones), all 325 tests pass, and the debug APK built (`build/app/outputs/flutter-apk/app-debug.apk`). Nothing has been tried on a phone yet, and the trip pack download has never run against the real Open-Meteo servers. Nothing is committed.
+
+**1. Trip pack** (on the sky screen's route card)
+- **What it saves:** a button saves forecasts along routes A–D: up to 60 points, at least 25 km apart, every stop included. That covers weather, rain, storms, heat and wind for 7 days, UV for 5 days, and sea data at up to 30 coast points (31 days back plus 7 ahead).
+- **Download:** a checkbox adds terrain tiles, with a size estimate. Downloads can be paused and resumed, and a new pack replaces the old one in one step.
+- **Using it offline:** when there is no saved forecast near you, or it no longer covers the current hour, the rain, storm, heat, UV and tide cards switch to the nearest trip point automatically. The weather code doesn't depend on the trip pack; the link is made at app start in [main.dart](lib/main.dart).
+- **Air physics:** trip data is accepted however old it is, as long as you're within the point's radius and it still covers the current hour.
+- **Labels:** offline data now says where and when it came from, e.g. "trip forecast (downloaded 2 d ago), point 9 km away" instead of just "saved copy".
+
+**2. Barometer storm warning** (Weather page, above the lightning card)
+- A reading is taken every 5 min while the app is open, plus one at pause and resume, and the last 36 h are kept on the phone.
+- The 3-hour trend is corrected for height changes and for the twice-daily air-pressure cycle. Classes run from "steady" up to "falling very fast, seek shelter". There's also a 24 h change, a chart, and a Zambretti forecast at latitudes above 30°.
+- Height only comes from real satellite fixes. Dead reckoning works out height from this same barometer, so using it would cancel out the weather trend.
+
+**3. Daylight vs distance** (route card)
+- It shows the light at each stop on arrival and the km where the sun sets and where civil dusk falls.
+- If you'd arrive after dusk, a warning gives the average speed needed, or the time to leave by.
+- It uses the same departure time and speed as the dark-sky block, and works even without the night-light data.
+
+**4. Offline fallbacks and emergency position card**
+- **UV:** with no UV data downloaded, the card shows the clear-sky UV now and today's peak, using an assumed ozone level.
+- **Tides:** past the end of the saved data, tides are predicted from a fit to it, labelled "PREDICTED".
+- **Position card:** tap latitude or longitude in the header. It shows decimal degrees, degrees-minutes-seconds, a Plus Code, height above sea level, where the position came from and how accurate it is, and the distance and direction from the nearest saved route stop or city. One button copies it all for a text message.
+
+**Worth knowing:**
+- A test of mine failed at first because I'd expected the wrong Plus Code. I worked the code out by hand and the encoder was right, so I fixed the test.
+- `dashboard_state.dart` grew from 255 to 256 lines, one field for the barometer history. Everything else I touched stays under 250 lines.
+
+**To check on the phone:**
+1. Save a trip pack while online, then switch to airplane mode and set a pin more than 100 km along the route. The cards should show "trip forecast…".
+2. Leave the app open for about 1.5 h to see the pressure trend appear. Walking up stairs shouldn't change it.
+3. Pick a slow speed so the route ends after dusk. The amber or red warning should appear.
+4. Tap latitude, copy the card, and paste it into a message.
+
+
+---
 The sky screen now opens without GPS. The saved map, routes A–D, dark sky along route (with "Now" or a set departure) and the path view all work offline or underground. All 298 tests pass, the analyzer shows no new issues, and the APK builds. I haven't tested it on a phone, so the sensor parts (step detector, compass, satellite status) are untested on real hardware. Nothing is committed.
 
 **What was wrong:** the sky screen and street-map buttons did nothing until the app had a GPS fix and weather data. On startup the app waited up to 20 s for a fix, then for a fix that might never come. With location off or permission denied it never got a position at all.
