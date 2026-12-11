@@ -10,6 +10,45 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 ---
 # 9 DEC 2026:
 
+The lightning model now works the way you described. The chance is p = T × (0.4 + 0.6 × I), capped at 95 %. All 284 tests pass, the analyzer shows no new issues, and the debug APK built. Nothing is committed.
+
+**Your reported cases now give:**
+
+| Case | Old | New |
+|---|---|---|
+| Dry tropical morning (CAPE 2000, LI −3, no rain or ascent, 5 % rain chance) | ~39 % | under 1 %, reason "no rain signal (5 %, no showers)" |
+| Active convection (80 % rain chance, 3 mm showers, thunder code 95, deep cloud, 20 m/s shear) | — | 95 % (the maximum) |
+| Same, but without the thunder code (how ECMWF often reports it) | — | about 86 % |
+| Stable frontal rain (CAPE 50, LI +3, 90 % rain chance) | — | 3 % |
+
+**What changed:**
+- **New forecast variables:** the storm request now also fetches showers, precipitation probability, weather code, mid cloud and 500 hPa wind. It is still a single request of 10 variables. High cloud and the 10 m wind come from the air and sky requests, which already run alongside it. Vertical velocity now uses 700 and 500 hPa only; 850 hPa is dropped.
+- **Hourly values are not smoothed:** showers, rain chance and weather code are read for the hour they belong to. The weather code is a category, so averaging between hours would make no sense.
+- **Trigger T:**
+  - Rain chance is the anchor, scaled by showers (full effect at 1.5 mm).
+  - Thunder codes add 0.35 and heavy-shower codes add 0.15, but neither is required.
+  - Mid or high cloud is needed: a clear sky at those levels cuts T to 15 %.
+  - With no upward motion and no showers, the lift factor is 0.07 instead of 0.5. Any showers raise it to at least 0.5.
+- **Intensity I:**
+  - The CAPE scale changes with latitude: the tropical curve applies within 20° of the equator (1,500 J/kg → 0.20, 2,800 → 0.95), the old curve beyond 35°, and a blend in between.
+  - CIN and lifted index still count.
+  - Wind shear adds up to +30 % from 25 m/s.
+- **Hard caps:**
+  - 5 % when the rain chance is under 15 %, there are no showers and the weather code is below 80.
+  - 3 % in stable air (CAPE under 150 J/kg and LI +1 or higher).
+- **The card:** the headline now says what holds the chance down, including any cap. Below it, T and I are listed with each of their parts and the arithmetic.
+
+**Limits:**
+- Shear is worked out from wind speeds only, so it misses winds turning direction with height and can understate shear. The card says so.
+- This is still an index, not checked against real lightning records.
+- If a model leaves out precipitation probability, the rain part falls back to showers alone and the 5 % cap can't apply.
+
+The core of the change is in [lightning_model.dart](lib/features/weather/logic/lightning_model.dart) and the new [lightning_factors.dart](lib/features/weather/logic/lightning_factors.dart). The card's breakdown is in the new [lightning_ingredients.dart](lib/features/weather/presentation/widgets/lightning_ingredients.dart). The tests are split between [lightning_test.dart](test/features/weather/lightning_test.dart) and the new [lightning_assessor_test.dart](test/features/weather/lightning_assessor_test.dart).
+
+----
+
+
+
 Sky Darkness refurbishment: VIIRS 2025 data, own skyglow model, light domes, tonight planner
 Context
 The Sky Darkness screen (lib/features/sky_brightness/, opened from the dashboard via _openSkyBrightness) has no real light-pollution data:
