@@ -8,6 +8,35 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 12DEC2026:
 
 
+Pause now stops the feed, and the Telemetry tab has an update-rate option (0.2, 0.5, 1, 2 or 5 Hz). All 395 tests pass, the analyzer is still at its usual 106 issues, and the debug APK builds. I haven't tried it on a phone yet. Nothing is committed.
+
+**Why Pause didn't work:** pressing Pause only stopped the panel from asking for a redraw. New data kept arriving underneath. The dashboard redraws itself at least once a second (clock tick, every GPS fix), and each redraw showed the latest numbers.
+
+**Pause now:**
+- Stops the feed itself, so the phone's sensor, GPS and Wi-Fi listeners switch off.
+- Freezes the app's own lines under the location section too.
+- Shows "Paused: feed stopped, values from HH:mm:ss"; Copy all copies the frozen values.
+- Stays paused if you swipe to other tabs and back; only Resume restarts it. To make that work, the dashboard now owns the telemetry controller, so the setting isn't lost when the page is rebuilt.
+
+**Update rate:**
+- Chips under the Pause / Copy all row. The phone measures at the rate you pick, not just redraws at it: every sensor is asked to sample at that interval and one batch is sent per interval.
+- Changing the rate restarts the feed at the new rate. If you change it while paused, it takes effect on Resume.
+- Your choice is saved and kept after restarting the app; the default is 5 Hz.
+
+**Limits I couldn't remove:**
+- **Sensor rate:** Android treats the requested rate as a hint, so a sensor may still report faster. Only the latest value per interval is sent, so the screen updates at your rate either way.
+- **GNSS satellite data:** updates about once a second at any setting, because the receiver hardware sets that. Below 1 Hz the phone's own GPS fix request is slowed to match your rate.
+- **Wi-Fi and cell towers:** scanned at most every 5 s, because Android throttles Wi-Fi scans.
+
+**Worth checking on the phone:**
+1. Press Pause: the numbers stop, including the timestamps and the app lines. Press Resume: they move again.
+2. At 0.2 Hz, values change every 5 s and the per-sensor Hz figures drop towards 0.2.
+3. The rate you picked is still selected after restarting the app.
+
+----
+
+
+
 The Telemetry tab and the always-on motion bar are built. The analyzer is unchanged at its 106-issue baseline, all 376 tests pass (29 of them new), and the debug APK builds. I haven't tried it on a phone yet, and nothing is committed.
 
 **Motion bar (top of every tab, flight mode on or off)**
