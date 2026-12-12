@@ -8,6 +8,42 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 12DEC2026:
 
 
+Everything is in: the Telemetry check, both edits, the 7-day forecast and all four extra values. All 414 tests pass, the analyzer shows the same 106 old notes as before (nothing new), and the debug APK builds. Nothing is committed yet.
+
+**Telemetry paused on start:** it works. Nothing reads the sensors until Resume is tapped, so opening the app causes no lag spike. I found one wrong label: before the first Pause, the status said "Live · 5 Hz" while nothing was running. It now says "Paused · tap Resume to start the live feed". I updated the Telemetry tests for the paused start and added one that checks nothing listens until Resume.
+
+**Edits**
+1. **Colour chips:** the colour chips now sit at the top of the spectral dispersion table, right above the colour list. They work as before. With no colour selected, the table says "Tap a colour above to compute its sunrise and sunset."
+2. **Golden yellow:** only these values are gold; every other colour is unchanged:
+   - temperature and pressure in the header;
+   - the UV number;
+   - the precipitation headline, NOW, CHANCE, Starts and Stops;
+   - temperature, feels like, humidity and dew point;
+   - the new values below.
+   
+   The air-quality numbers and the UV risk word keep their colours, and their labels are gold, as you chose.
+
+**Additions**
+- **7-day forecast (Weather tab):** one row per day with the weather in words, low and high, rain chance and amount, wind and gusts with direction, and max UV.
+  - It updates on its own when you've moved 50 km or the data is 6 hours old.
+  - The Update button works once every 30 minutes; while it's locked it shows "Again in N min".
+  - A failed update is retried after 5 minutes at the earliest.
+  - The last forecast is kept for offline use and shown if you're within 50 km of where it was fetched.
+  - In flight mode it does not update on its own (at cruising speed, the 50 km rule would fetch every few minutes). The Update button still works.
+- **Now card (top of the Weather tab):**
+  - wind with its Beaufort name, cloud cover in words, and visibility;
+  - cloud base, both above the ground and above sea level;
+  - tonight's low and when it happens, plus frost and fog risk until 09:00.
+- **Comfort:** a new row on the air-moisture card that says how humid it feels, from dry to oppressive, based on the dew point.
+- **Today row of the forecast:** sunrise and sunset, using the app's own terrain-aware times, plus day length and how it changed since yesterday. Polar day and polar night are labelled.
+
+New tests are in [forecast_test.dart](test/features/forecast/forecast_test.dart) and [night_outlook_test.dart](test/features/weather/night_outlook_test.dart). They cover the 50 km, 6 h and 30 min rules, reading the forecast data, the weather words, frost and fog, cloud base and the comfort levels.
+
+**One limitation:** "tonight" ends at 09:00 on the phone's clock. If you're viewing a saved city in another time zone, that cut-off can be a few hours off.
+
+The APK is at `build\app\outputs\flutter-apk\app-debug.apk`. I deleted the identical second copy the build leaves in `build\app\outputs\apk\debug`.
+---
+
 Pause now stops the feed, and the Telemetry tab has an update-rate option (0.2, 0.5, 1, 2 or 5 Hz). All 395 tests pass, the analyzer is still at its usual 106 issues, and the debug APK builds. I haven't tried it on a phone yet. Nothing is committed.
 
 **Why Pause didn't work:** pressing Pause only stopped the panel from asking for a redraw. New data kept arriving underneath. The dashboard redraws itself at least once a second (clock tick, every GPS fix), and each redraw showed the latest numbers.
