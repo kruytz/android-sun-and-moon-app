@@ -5,7 +5,39 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
+12DEC2026:
 
+
+The Telemetry tab and the always-on motion bar are built. The analyzer is unchanged at its 106-issue baseline, all 376 tests pass (29 of them new), and the debug APK builds. I haven't tried it on a phone yet, and nothing is committed.
+
+**Motion bar (top of every tab, flight mode on or off)**
+- **On the ground:** grey bar showing what you're doing (STILL / ON FOOT / VEHICLE), km/h, track with compass direction, and metres above sea level. When standing still it shows "0 km/h · track --".
+- **In flight mode:** the green bar as before, now with km/h and knots, feet and metres, and "locked on".
+- **Not live:** when the position is estimated rather than from GPS, the bar adds where it comes from (e.g. COASTING), so it isn't mistaken for live data.
+- **Saved city shown:** the bar starts with "PHONE" and shows the phone's own movement and altitude, not the city's.
+- **Climb rate:** shown when you're clearly going up or down: m/s on the ground, ft/min in flight. GPS heights jump by metres from one fix to the next, so it averages over the last 10 seconds and stays hidden unless the change is clearly bigger than that noise. Otherwise it would flicker while you stand still.
+
+**Telemetry tab (between Weather and Sun)**
+- **Flight card:** in flight mode it sits at the top. It moved here from the Sun tab, unchanged.
+- **Sensors:** every sensor on the phone with its values exactly as Android delivers them, plus accuracy, timestamp and measured update rate. Each has a grey note below with plain values (g-force, tilt, compass heading, °/s, field strength, height from pressure, light level, dew point). A folded "Spec" section holds Android's details for that sensor.
+- **No health sensors:** heart rate, heartbeat, off-body detection and similar vendor sensors are filtered out on the Android side and again in the app. They are never listened to and never listed as missing.
+- **Not on this phone:** a list of standard sensors the phone lacks, each with a line on what that costs you.
+- **GNSS:** each satellite (signal strength, elevation, azimuth, used in fix, frequency band), the receiver clock, and raw measurements.
+- **Raw location fixes:** one per source (the GPS chip, and "passive" fixes other apps requested), plus the app's own check on its last fix and the motion it detected.
+- **Battery and power, clocks, device, Wi-Fi and cell towers:** radio data is shown on the phone only, never sent.
+- **Notes for what the phone can't report:** e.g. no raw GNSS measurements, no battery current reading, Wi-Fi scanning off, no SIM.
+- **Copy all** puts every value on the clipboard as text. **Pause** freezes the numbers so you can read them.
+- **Battery cost:** the tab listens to the sensors and GPS only while it's on screen and the app is in front, and stops when you swipe away or leave the app.
+
+New code is in `lib/features/telemetry/`, plus 4 Kotlin `Telemetry*.kt` files in the Android app folder. The motion-bar text is in [motion_bar_text.dart](lib/features/flight/logic/motion_bar_text.dart) and the climb rate in [vertical_speed.dart](lib/features/location/logic/vertical_speed.dart).
+
+**Worth checking on the phone:**
+1. Swipe to Telemetry and confirm the values update.
+2. Swipe away and check that battery use goes back to normal.
+3. With flight mode on, check the card appears above the raw data.
+4. Stand still and check the bar doesn't show a climb rate.
+
+---
 11 DEC2026:
 
 v4.1.0:
