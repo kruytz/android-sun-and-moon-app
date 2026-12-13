@@ -9,6 +9,51 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 13dec:
 
+The Moon drawing on the LUNAR ASTROMETRY tab now takes the colour the Moon has from the shown position, with a switch to turn it off. The analyzer is clean, all 452 tests pass, and the debug APK builds with the new colour function inside the native library. I haven't tried it on the phone yet, and nothing is committed.
+
+**How the colour is worked out.** No Moon-colour method existed, so I added one to the app's existing sunlight model (the one behind the golden-hour colour, in `photography.cpp`).
+- **Light source:** sunlight, made slightly redder because the lunar surface reflects more red than blue. The amount comes from the Moon being measurably redder than the Sun (colour index B−V 0.92 against 0.65).
+- **Atmosphere:** the light then passes through your local air along the Moon's line of sight, using the same air data as the golden-hour colour: pressure, temperature, haze and ozone.
+- **Position:** it uses the Moon's height above the horizon for the shown position, so a saved city or coordinates you set work too.
+- **Total lunar eclipse:** the light is also filtered through Earth's atmosphere at the planet's edge, which gives the copper-red colour. During a partial eclipse the normal colour is kept, because the bright part dominates what you see.
+
+**Colours it gives**, checked by compiling the C++ on the PC with clear air:
+
+| Moon | Colour | Colour temperature |
+|---|---|---|
+| 60° up | warm white (255, 216, 174) | 4,190 K (moonlight is usually quoted near 4,100 K) |
+| 15° up | cream | 3,520 K |
+| 5° up | orange | 2,550 K |
+| 0.5° up | deep red-orange | 1,320 K |
+| Total eclipse, 40° up | copper red (255, 119, 0) | — |
+
+More haze makes it warmer.
+
+**On the tab:**
+- The colour is applied to the lit surface of the Moon drawing. The fallback phase icon gets it too; the calendar icons stay grey.
+- Under the drawing there's a switch row, "Moon colour as seen from here", with a colour dot and one detail line, for example "#FFD8AE · 4189 K · 60.0° up". It says so when the Moon is below the horizon (then it's drawn in its horizon colour) or in a total eclipse.
+- The switch is on by default and is remembered after a restart.
+
+**Limits:**
+- **Daytime Moon:** in daylight the blue sky in front of the Moon makes it look paler than the model shows. The model gives the colour of the moonlight itself.
+- **Eclipse darkness:** how dark a total eclipse gets depends on clouds along Earth's edge, so only the colour is modelled, not the darkness.
+- **Grazing height:** for totality I used light grazing Earth at 8 km up. It's a typical value I picked (higher gives orange, lower a deeper red), not a measured one.
+
+To check on the phone: the Moon gets warmer the lower it is, the switch turns the colour off and on and survives a restart, and picking a saved city changes the colour.
+
+Changed or added:
+- **C++:** [photography.cpp](android/app/src/main/cpp/photography.cpp) (new `moon_colour`).
+- **Native bridge:** [physics_ffi_types.dart](lib/core/physics/physics_ffi_types.dart), [physics_engine.dart](lib/core/physics/physics_engine.dart), [physics_engine_bindings.dart](lib/core/physics/physics_engine_bindings.dart), [physics_engine_moon.dart](lib/core/physics/physics_engine_moon.dart).
+- **New Moon files:**
+  - [moon_colour.dart](lib/features/moon/models/moon_colour.dart): the colour and when to work it out again;
+  - [moon_colour_runtime.dart](lib/features/moon/state/moon_colour_runtime.dart);
+  - [moon_display_store.dart](lib/features/moon/data/moon_display_store.dart): the saved switch;
+  - [moon_colour_logic.dart](lib/features/moon/logic/moon_colour_logic.dart);
+  - [moon_colour_row.dart](lib/features/moon/presentation/moon_colour_row.dart).
+- **Drawing:** the two Moon drawings ([moon_disc_painter.dart](lib/features/moon/presentation/moon_disc/moon_disc_painter.dart), [moon_glyph_painter.dart](lib/features/moon/presentation/moon_glyph_painter.dart)) and their widgets ([moon_disc_view.dart](lib/features/moon/presentation/moon_disc/moon_disc_view.dart), [moon_phase_glyph.dart](lib/features/moon/presentation/moon_phase_glyph.dart)) take an optional colour.
+- **Wiring:** [moon_page.dart](lib/features/moon/presentation/moon_page.dart), [dashboard_state.dart](lib/features/dashboard/state/dashboard_state.dart) (one new field in place of a leftover comment), [dashboard_screen.dart](lib/features/dashboard/presentation/dashboard_screen.dart), [moon.dart](lib/features/moon/moon.dart).
+- **Test:** [moon_colour_test.dart](test/features/moon/moon_colour_test.dart).
+---
 
 I've made all the fixes from the plan, deleted the unused code and cleared every lint. `flutter analyze` now reports no issues (it was 106), all 448 tests pass (2 of them new), and the debug APK builds. Nothing has been tried on the phone yet, and nothing is committed.
 
