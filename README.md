@@ -7,7 +7,38 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
 12DEC2026:
 
+I've added all six features to the Weather tab. The 446 tests pass, the analyzer shows only its 106 old notes and nothing new, and the debug APK builds. I haven't seen any of it on a phone yet, so the map's look and the live airport fallback are untested on a real device. Nothing is committed.
 
+**New Weather-tab order:** Now → Next 48 hours → 7-day forecast → Rain & cloud map → then the existing cards. Mountains & snow sits under the precipitation card, and Forecast check under the pressure-trend card.
+
+1. **Next 48 hours:** a sideways strip with temperature, rain chance and amount, snow, wind and a weather icon for each hour. It reuses data the app already downloads, now asked for 3 days ahead plus the past day at no extra cost. There's no wind arrow: the hourly data has wind speed only, no direction. Icons marked with a small dot were worked out from cloud and rain where the model gave no weather code.
+
+2. **Rain & cloud map:** your methods, with three changes:
+   - The rain score uses total precipitation instead of rain + showers, so snow bands show too. Cloud is drawn as its own grey layer so thin high cloud never looks like rain.
+   - Movement starts from the wind at about 3 km height (700 hPa, the level that steers rain) and is then corrected by optical flow, which matches each model hour against the next.
+   - Your padding formula: because the model gives a new picture every hour, each pixel only has to be traced back 1 hour, so the padding is about 150 km instead of 600+ km. The map is sharp within about 350 km and fades out to 500 km.
+   
+   The Weather-tab card says where the nearest rain is, how it's moving and when it reaches you. **Open map** shows it animated over the street map for the next 6 hours, with a time slider, play, Rain/Cloud switches and a colour legend. Building the 37 frames takes about 1.6 s on this PC in debug mode, in the background.
+   
+   **Cost:** each refresh asks for 317 grid points. It updates at most hourly and only while you're on the Weather tab, so expect up to about 317 Open-Meteo calls per hour of use, against a free limit of 10,000 a day. The Refresh button works at most every 30 min.
+
+3. **How sure the forecast is:** each day in the 7-day forecast gets a High / Med / Low chip based on how well the ECMWF, GFS and ICON weather models agree. Tap a day to see each model's high and rain.
+
+4. **Forecast check:** compares how much the pressure actually changed in 3 hours with how much the forecast said it would. It compares changes, not absolute values, because phone barometers are often 1–3 hPa off. The source is your barometer, otherwise the nearest airport report within 150 km, otherwise the estimate.
+   
+   **Your hypsometric question:** the formula is accurate. In the tests it matches the standard-atmosphere table within 0.5 hPa at 500, 1,000 and 2,000 m, and GPS height error adds about ±1–2 hPa. But a pressure computed from the forecast can never disagree with the forecast. So without a barometer the airport is the real check, and the formula-only fallback gives the "estimated local pressure" with no verdict. Airport reports come from aviationweather.gov; the app sends it only a box around your position.
+
+5. **Yesterday and normal:** the Today line reads like "High 9° · 3° warmer than yesterday · 5° above normal for 13 Dec", and later days get a small ± against normal. The normal is the 1991–2020 average for that place, fetched as 30 small requests about once a week or after you move 50 km.
+
+6. **Mountains & snow:** shows the freezing level now and its 24-hour range, the snow line, how far you are above or below them, new snow and snow depth, and warns "Snow possible at your height" when that applies.
+
+**Changes from the plan:**
+- The hourly strip and the snow card live in the `forecast` feature rather than `weather`, because the weather feature never imports other features.
+- I made the map's edge noise stronger (0.6 instead of 0.35). At 0.35 it would shift edges by at most about 0.09 on the rain score, too little to see.
+
+The APK is at `build\app\outputs\flutter-apk\app-debug.apk`. I deleted the identical second copy as before.
+
+---
 Everything is in: the Telemetry check, both edits, the 7-day forecast and all four extra values. All 414 tests pass, the analyzer shows the same 106 old notes as before (nothing new), and the debug APK builds. Nothing is committed yet.
 
 **Telemetry paused on start:** it works. Nothing reads the sensors until Resume is tapped, so opening the app causes no lag spike. I found one wrong label: before the first Pause, the status said "Live · 5 Hz" while nothing was running. It now says "Paused · tap Resume to start the live feed". I updated the Telemetry tests for the paused start and added one that checks nothing listens until Resume.
