@@ -5,6 +5,99 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
+
+
+13dec:
+
+Here is everything I've changed, added or deleted. All of it is uncommitted on `feature-first-refactor`.
+
+## Latest round: the six additions
+
+**New files**
+- **`lib/features/rain_map/` (whole new feature):**
+  - `data/rain_map_service.dart`;
+  - `models/rain_map_grid.dart`;
+  - `logic/` — `field_grid`, `rain_score`, `motion_field`, `advection`, `edge_noise`, `rain_palette`, `rain_map_frames`, `rain_arrival`, `rain_map_policy`, `rain_map_logic` (part);
+  - `state/` — `rain_map_runtime`, `rain_map_player`;
+  - `presentation/` — `rain_map_layer`, `rain_map_controls`, `rain_map_card`, `rain_map_section` (part);
+  - `rain_map.dart` (barrel).
+- **`lib/features/forecast/`:**
+  - `data/` — `json_file_store`, `model_spread_service`, `climate_normal_service`;
+  - `models/` — `daily_forecast_day` (split out of `daily_forecast`), `model_spread`, `climate_normal_data`;
+  - `logic/` — `model_confidence`, `climate_normal`, `hourly_outlook`, `snow_outlook`;
+  - `presentation/` — `forecast_day_row`, `hourly_strip_card`, `snow_card`, `hourly_snow_section` (part).
+- **`lib/features/pressure_trend/`:**
+  - `data/metar_service.dart`;
+  - `models/` — `metar_report`, `forecast_check_result`;
+  - `logic/` — `forecast_check`, `forecast_check_sources`, `forecast_check_logic` (part);
+  - `presentation/forecast_check_card.dart`.
+- **Tests:**
+  - `test/features/forecast/hourly_snow_test.dart`, `confidence_normal_test.dart`;
+  - `test/features/pressure_trend/forecast_check_test.dart`;
+  - `test/features/rain_map/rain_map_test.dart`.
+
+**Changed files**
+- `weather/data/wx_variables.dart`: the hourly request now asks for 1 past day + 3 days (was 0 + 2).
+- `trip_pack/data/trip_pack_service.dart`: trip packs keep no past day (`pastDays: 0`).
+- `forecast/data/forecast_service.dart`: adds `past_days=1` and the hourly freezing level.
+- `forecast/models/daily_forecast.dart`: adds yesterday and the freezing-level series; save format v2, which still reads v1 copies.
+- `forecast/presentation/forecast_card.dart`: confidence chips, the yesterday / normal line, rows moved into `ForecastDayRow`.
+- `forecast/presentation/forecast_section.dart`: passes the model and normal data to the card.
+- `forecast/logic/forecast_logic.dart`: fetches the models with the forecast, adds the climate-normal check, and calls the forecast-check and rain-map ticks.
+- `forecast/forecast.dart`: the barrel exports the new files.
+- `weather/state/weather_runtime.dart`: fields for the models and the climate normal.
+- `pressure_trend/state/pressure_trend_runtime.dart`: fields for the airport reports and the check result.
+- `pressure_trend/pressure_trend.dart`: the barrel exports the new files.
+- `street_map/presentation/street_map_page.dart` and `widgets/street_map_view.dart`: optional `initialZoom`, `title`, `extraLayers` and `extraPanel`.
+- `dashboard/presentation/dashboard_screen.dart`: new imports (isolate, hourly_mean_curve, rain_map) and 4 new parts.
+- `dashboard/state/dashboard_state.dart`: the `_rmRt` field.
+- `weather/presentation/weather_page.dart`: the new cards and their order.
+- Tests: `test/features/weather/weather_test.dart` and `test/features/trip_pack/trip_pack_test.dart`, updated for the new day counts.
+
+## Previous round: gold highlights, spectral chips, 7-day forecast, extra weather values
+
+**New files**
+- `lib/core/ui/everyday_style.dart`.
+- `forecast/` — `forecast_service`, `daily_forecast`, `forecast_policy`, `wmo_weather`, `today_sun`, `forecast_logic`, `forecast_card`, `forecast_section`, barrel.
+- `weather/logic/air_comfort.dart`, `weather/logic/night_outlook.dart`.
+- `weather/presentation/widgets/wx_now_card.dart`, `weather/presentation/wx_now_section.dart`.
+- Tests: `test/features/forecast/forecast_test.dart`, `test/features/weather/night_outlook_test.dart`.
+
+**Changed files**
+- `core/ui/info_line.dart`: `labelColor` and `captionColor`.
+- `dashboard_cards.dart`: the `highlight` option.
+- `shared_header.dart`: gold temperature and pressure.
+- `uv_meter_card.dart` / `uv_meter_content.dart`: gold UV number.
+- `air_quality_card.dart`: gold labels.
+- `precip_outlook_card.dart`: gold values.
+- `air_moisture_card.dart`: gold values plus the new Comfort row.
+- `sun_controls_section.dart`: chip row removed (moved, not deleted).
+- `spectral_events_table.dart`: chips now sit on the table.
+- `telemetry_panel.dart`: the "Paused…" status text.
+- `telemetry_controller_test.dart`: adapted to the paused start, plus one new test.
+- `weather_page.dart`, `weather_runtime.dart`, `dashboard_lifecycle_logic.dart`, `dashboard_screen.dart`, `weather.dart`: wiring.
+
+## Earlier rounds this session (still uncommitted)
+- **Telemetry tab:** `lib/features/telemetry/` plus the native files `TelemetryChannel.kt`, `TelemetryGnss.kt`, `TelemetrySensors.kt`, `TelemetrySystem.kt` and `MainActivity.kt`.
+- **Speed is never rejected (Kalman filter loosened, raw GPS always on), motion bar:**
+  - `flight/` — `ground_motion`, `motion_bar_text` (new), `flight_track_logic`, `flight_info`, `flight_banner`, `flight_card`, `flight.dart`;
+  - `location/` — `fix_gate`, `fix_quality_logic`, `position_stream_logic`, `dead_reckoning_logic`, `coast_predictor`, `vertical_speed` (new), `location_runtime`, `radio_map_store`, `location.dart`;
+  - `RadioScanner.kt`.
+- **Other files changed in those rounds:**
+  - `aq_source_logic`, `sea_source_logic`, `upper_source_logic`, `site_switch_logic`, `route_daylight`, `sky_route_daylight`;
+  - `trip_pack_assembly`, `trip_pack_store`;
+  - `atmosphere_logic`, `sky_source_logic`, `storm_source_logic`, `uv_source_logic`, `wx_hourly_data`;
+  - `pressure_tendency`, `pressure_trend_logic`;
+  - `dashboard_scaffold`, `dashboard_constants`, `sun_page`;
+  - `pubspec.yaml`;
+  - tests in `test/features/flight/` and `test/features/telemetry/`, plus `fix_quality_test`, `pressure_trend_test`, `route_daylight_test`, `wx_keep_test`.
+
+## Deleted
+- The duplicate debug APK in `build/app/outputs/apk/debug/`, after `cmp` confirmed it was identical (each build).
+- A temporary probe test I created and removed straight away.
+- No app logic was deleted.
+
+- ---
 12DEC2026:
 
 I've added all six features to the Weather tab. The 446 tests pass, the analyzer shows only its 106 old notes and nothing new, and the debug APK builds. I haven't seen any of it on a phone yet, so the map's look and the live airport fallback are untested on a real device. Nothing is committed.
