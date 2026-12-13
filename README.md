@@ -9,6 +9,52 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 13dec:
 
+
+I've made all the fixes from the plan, deleted the unused code and cleared every lint. `flutter analyze` now reports no issues (it was 106), all 448 tests pass (2 of them new), and the debug APK builds. Nothing has been tried on the phone yet, and nothing is committed.
+
+**What the analysis found:**
+- **C++:** no bugs. All 16 functions the Dart code calls match their C++ definitions argument by argument, and every result buffer is big enough. Five C++ functions are never called from Dart (`eph_state`, `eph_apparent_vector`, `eph_icrs_to_date`, `eph_close` and the test hook `photography_sky_probe`). They're about 30 lines in total, so I left them in.
+- **Dart:** no file is unused, all controllers, timers and subscriptions are disposed, and no `print` writes the location to the log. The problems it did find are below.
+
+**Display bugs fixed:**
+- **Rain map controls:** the time / play / Rain / Cloud row was about 1 dp too wide for a 360 dp phone, so it overflowed there and with larger fonts. The time text now shrinks with "…" instead.
+- **48-hour strip:** its height was fixed, so it overflowed when the phone's font size is about 1.3× or more. The height now grows with the font size.
+- **Flight-lock label:** it said "locked on above 275 km/h", but the real rule is above 450 km/h, or above 275 km/h when higher than 2,500 m. The flight card and the button's tooltip now say that; the card text is allowed to wrap.
+
+**Logic bugs fixed:**
+- **Forecast check:** if the airport request failed after you moved, it could still use an airport from your old position, hundreds of km away. Airports more than 150 km from you are now ignored (new test).
+- **Airport request near ±180° longitude:** the search box could go past ±180°, which makes a bad request. It's now clamped.
+- **Rain map near ±180°:** a position just across the date line from the map's centre fell off the grid. Fixed (new test).
+- **Aurora card:** a damaged saved copy of the space-weather data, or a feed in an unexpected format, could stop the aurora updates until the app restarted. Either case now counts as an ordinary failed fetch and is retried later.
+
+**Unused code deleted (12 items):**
+- `_moonRefraction` and the line that set it
+- `kFlightLockMs`
+- `checkMono`
+- `styleJson()` and `styleUrl`, plus the import only they used
+- `isAnyBusy`
+- `asCached()`
+- `hasRadiance`
+- `farMcd` and `ringEdgesKm`
+- `ovalEdge`
+- `inEuAqi` and `inUsAqi`
+- `layeredAvailable`
+- `computedAt`
+
+I kept 4 tiny unused items because they document data: `Pchip.xMin`/`xMax`, `isAboveHorizon`, `superiorFold` and `kO3FirstNm`.
+
+**Lint cleanup (no change in behaviour):**
+- `withOpacity` → `withValues(alpha:)` in 21 places.
+- `Switch.activeColor` → `activeThumbColor` in 3 places.
+- `print` → `debugPrint` in 17 places.
+- Missing braces added and `const` added where the analyzer asked.
+- 3 unneeded `!` removed and a few single-line fixes.
+- The two moon files keep their short formula names (`T`, `D`, `M`, `JDE`…) so the formulas still match the astronomy book they come from. Those files now have a comment and an "ignore" line for that rule.
+
+Files with Windows line endings kept them. All files stay under about 250 lines.
+
+To check on the phone: the rain map panel and the 48-hour strip with the system font at its largest (there should be no yellow-and-black overflow stripes), and the flight card's "locked on" text.
+---
 Here is everything I've changed, added or deleted. All of it is uncommitted on `feature-first-refactor`.
 
 ## Latest round: the six additions
