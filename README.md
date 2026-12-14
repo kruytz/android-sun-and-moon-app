@@ -6,7 +6,46 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
 
+14dec :
 
+---
+
+I found why rain could look pushed the wrong way and fixed it, along with five other forecast bugs, and added the three upgrades you picked. The analyzer is clean, all 464 tests pass (12 new) and the debug APK builds. I haven't tried it on the phone, and nothing is committed.
+
+**Does rain get pushed in the opposite direction?** Partly yes, but not from a sign error. The wind direction, the motion matching, the animation step and the image orientation are all consistent. The causes were:
+- **Motion search tied to the wind:** rain motion was only searched within ±40 km/h of the wind at about 3 km up. When rain really moved otherwise (a retreating front, rain held by hills, showers steered by low-level wind), it got the wind's motion instead. I measured it: the rain as a whole still moved roughly the right way, but in lurches. Meanwhile the fading copies of each hour and the ragged edges slid the wrong way, which is likely what you noticed.
+- **Ragged edges:** they drifted with the average motion of the whole map. Around a low, where one side moves against that average, edges crawled backwards over the rain.
+
+**Fixed:**
+- **Motion search:** it now covers up to ±150 km/h in any direction, and the wind only breaks ties.
+  - It also matches each hour back onto the one before; where the two directions disagree, it uses the neighbours' motion.
+  - It now compares the shape of the rain, not its strength, so a shower growing in place is no longer read as spreading outward.
+  - In the test, rain moving west against a westerly wind is now followed correctly. It drifts a steady 5 km per 10 min with no jump at the hour.
+- **Ragged edges:** they now move with the rain under them, and carry on smoothly from one hour into the next.
+- **Uneven hourly motion:** found during testing. The 50 km grid points cut off weak rain before the image was smoothed, so rain moving at a steady 30 km/h was drawn stepping 28, 38, 17 km per hour. The cut-off now happens after smoothing, and the steps are even.
+- **Snow, app-wide:** it was 10× too small. Open-Meteo's 7 cm of snow equals 10 mm of water, but the code read it as 1 mm. Now the map draws snow colours, and the Weather tab's snow type, hourly icons and statistics count snow correctly. One shared constant is in [snow_ratio.dart](lib/core/weather/snow_ratio.dart).
+- **Overcast shown as rain:** thick cloud with no precipitation was drawn as rain and gave "Rain over you now". Rain now needs at least 0.1 mm/h.
+- **Smaller ones:** east–west distances now account for latitude, and a missing wind value takes the neighbours' wind instead of calm.
+
+**More powerful methods, using only the data already fetched:** between the model's hours the map is filling in a weather model's forecast, and nothing can predict past its last hour, 7 h ahead. The worthwhile gains were in how the hours are joined, which the fixes above cover, plus the three upgrades:
+- **Chance of rain per hour:** six chips on the card, from the share of rain within 30 km through each hour.
+- **Compare with the last fetch:** the previous download is kept in `rain_map_prev.json`, and the card shows how well the two agree on where it rains within 150 km.
+  - Open-Meteo often serves the same model run for hours; then the card says so instead of showing a fake 100 %.
+  - When the runs differ, the older one also counts in the hourly chance, at one third weight.
+- **Building / weakening:** a card line about the rain within 100 km over the next 3 h, with a 10 %-per-hour threshold. It doesn't change the animation.
+
+The heavier nowcasting methods (stochastic radar extrapolation, machine-learning nowcasts) need radar data and trained models, so they add nothing here.
+
+Two settings ended up different from the plan, after testing: the pull towards the wind is weaker, because the planned value slowed the estimated motion by about 18 %. And "building / weakening" is measured as a share of the rain, because an absolute measure hid clear growth.
+
+**Speed:** on a synthetic field with rain everywhere, measured on the PC, the map frames take about 2.1 s (they took about 1.5 s before). The card summary takes 0.4 s, or about 1 s when there is a previous fetch to compare. Both run in the background, so the screen doesn't freeze.
+
+**To check on the phone:**
+- Rain moves smoothly without hourly jump-backs, and the edges move with it.
+- A grey overcast with no rain shows as cloud only.
+- The chance chips, the building/weakening line and the comparison line appear on the card once a second fetch exists, at least 30 min after the first.
+
+**New code:** [flow_search.dart](lib/features/rain_map/logic/flow_search.dart), [noise_phase.dart](lib/features/rain_map/logic/noise_phase.dart), [rain_chance.dart](lib/features/rain_map/logic/rain_chance.dart), [run_compare.dart](lib/features/rain_map/logic/run_compare.dart), [growth_decay.dart](lib/features/rain_map/logic/growth_decay.dart), [rain_chance_strip.dart](lib/features/rain_map/presentation/rain_chance_strip.dart), plus the tests in [rain_motion_test.dart](test/features/rain_map/rain_motion_test.dart). Changed: the other rain-map files, the three Weather/forecast snow files, and the snow tests, whose data assumed the old wrong ratio.
 13dec:
 
 The Moon drawing on the LUNAR ASTROMETRY tab now takes the colour the Moon has from the shown position, with a switch to turn it off. The analyzer is clean, all 452 tests pass, and the debug APK builds with the new colour function inside the native library. I haven't tried it on the phone yet, and nothing is committed.
