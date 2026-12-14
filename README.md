@@ -7,7 +7,50 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
 
 14dec :
+I've built all four upgrades. Nothing is committed. `flutter analyze` reports no issues, all 482 tests pass (18 of them new), and the debug APK builds. Nothing has been run on a phone yet.
 
+**1. Airport bias correction**
+- The app finds the nearest airport within 100 km and compares its reports from the last 24 h with the forecast for that same spot. Recent hours count more.
+- It applies that error to your temperature, dew point, humidity and wind. The correction is weaker the further and the higher or lower the airport is from you. It fades over about 12 h.
+- Wind is only corrected within 25 km of the airport, and only when the model wind averages at least 5 km/h. In near-calm air the ratio hit its cap, which is why I added that minimum.
+- Every screen that reads these values gets the corrected numbers, including the sun/moon physics that uses air temperature. The raw model values are still kept.
+- It never applies to a saved city, and the switch "Correct with the nearest airport" turns it off (on by default).
+- A new **STATION CHECK** card on the Weather tab shows the airport, how far off the forecast has been, the model temperature now next to the corrected one, and the switch.
+
+**2. Skill-weighted blend**
+- ECMWF, GFS, ICON and WeatherNext 3 are scored on their temperature error at the airport over 48 h. Better models get more weight.
+- Each day's model details on the 7-day card now include "blend high° / low°" once there are enough airport reports.
+
+**3. WeatherNext 3**
+- It is now the fourth model in the 7-day comparison.
+- The 48 h strip shows its 10–90 % temperature range under each hour, centred on the app's own temperature, plus a one-line summary of the widest range and the heaviest likely rain.
+
+**4. Rain map vs PARDIG (observed rain)**
+- The app downloads the newest complete PARDIG frame (about 1.2 MB). It compares it with the model's rain for the same time and works out how far the model's rain is out of place and how much too wet or dry it is.
+- The forecast frames, arrival time and hourly chances are then shifted and scaled to match. PARDIG frames are about 4 h old, so only about half the correction is left by "now", and it keeps fading.
+- The card gets a line such as "Checked against observed rain at 10:30: model 35 km too far SW, 20 % too wet; it had 74 % of the observed rain".
+- The map gets two new switches: "Observed HH:MM (PARDIG)" and "Model as is".
+- To make the comparison possible, the rain map now asks for 6 past hours instead of 1. The number of Open-Meteo calls stays the same.
+
+**How I checked it**
+- **PARDIG:** the decoder handled a real frame correctly. In tests the comparison recovered a known 1.5-cell shift and a ×0.5 intensity.
+- **Airport and models:** I ran the new code on live answers for Zurich airport (LSZH). It found the forecast 0.3 °C too cold. The models ranked ICON 0.6 °C, WeatherNext 3 0.7, GFS 0.8, ECMWF 1.0 °C.
+- **Network failures:** aviationweather.gov returned one 502 error, then worked on retry. The app treats a failure like that as a failed check and tries again 15 min later.
+
+**Data use**
+- **Station check:** 3–4 small requests every 3 h, only while the Weather tab is open.
+- **WeatherNext 3:** one extra small request each time the 7-day forecast updates.
+- **PARDIG:** about 1.2 MB at most every 3 h, Wi-Fi only. On mobile data the card shows a "Use mobile data" button for a single download.
+
+The app needs one new permission, `ACCESS_NETWORK_STATE`, to tell Wi-Fi from mobile data. It also has its own small native decoder for the PARDIG files, a copy of the official zstd library, which is BSD-licensed.
+
+**Still to check on the phone:**
+- the STATION CHECK card and the corrected temperature;
+- the range numbers fitting under each hour on the strip;
+- the PARDIG line on the rain-map card while on Wi-Fi;
+- the "Observed (PARDIG)" switch on the map.
+
+The PARDIG decoder has only run on the PC so far, not on the phone.
 ---
 
 I found why rain could look pushed the wrong way and fixed it, along with five other forecast bugs, and added the three upgrades you picked. The analyzer is clean, all 464 tests pass (12 new) and the debug APK builds. I haven't tried it on the phone, and nothing is committed.
