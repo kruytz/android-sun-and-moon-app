@@ -7,6 +7,48 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 # DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
 
 14dec :
+I've made all four layout changes, with no logic, data or network changes. Nothing is committed. `flutter analyze` reports no issues, all 485 tests pass (3 new), and the debug APK builds.
+
+**1. Tab bar**
+- The six dots are now a row of labels you can tap: Weather · Sun · Moon · Planets · Geo · Telemetry. Swiping still works.
+- Titles are shorter: SUN, MOON, PLANETS & NIGHT SKY, GEOPHYSICS.
+- Telemetry is now the last tab.
+- In flight mode the flight card also appears at the top of the Weather tab, so it isn't buried at the end.
+
+**2. Compact header**
+- On every tab, the five position and air cards are now one line by default: lat, lon · altitude on the left, pressure · temperature on the right, with their source tags underneath.
+- Tap the line to open the full cards; a chevron folds them back. Your choice is saved.
+- Long-press the line for the position card (Plus Code, copy), which used to open on a tap of lat/lon.
+- The motion bar, the saved-city banner and all warnings still always show.
+
+**3. Weather tab in four sections**
+- Chips that stay at the top jump to each section: Now · Rain · Air & body · Accuracy.
+- **Now & forecast:** now, next 48 h, 7-day, refresh.
+- **Rain:** rain map, precipitation outlook, 24 h chart, 24 h stats, lightning, snow.
+- **Air & body:** UV, air quality, air moisture, heat stress, evaporation.
+- **Forecast accuracy:** station check, pressure trend, forecast check, then the method note.
+- The tab now has one card order whether or not rain data has arrived. Cards that need rain data appear in place once it loads.
+
+**4. Collapsible cards**
+- These now start folded to a one-line summary and open on a tap of the title:
+  - spectral events table;
+  - air mass;
+  - refraction;
+  - 24 h stats;
+  - space weather;
+  - cosmic radiation.
+- Some start open when there is something worth seeing: refraction when there is ducting, space weather when any storm level is above 0, and cosmic radiation while flying.
+- Open or closed is remembered until the app is closed.
+
+The tab strip, compact header and section jump can't be tested on the PC (they need the app's native physics library), so check them on the phone:
+- each tab opens with a tap;
+- the header folds and unfolds, and a long-press opens the position card;
+- each chip jumps to its section, including ones far down the tab;
+- the folded cards open;
+- in flight mode the flight card is at the top of Weather.
+
+The main dashboard state file is now 263 lines, a little over your 250-line limit (it was already 258). I can move the header setting out of it if you want it back under.
+---
 I've built all four upgrades. Nothing is committed. `flutter analyze` reports no issues, all 482 tests pass (18 of them new), and the debug APK builds. Nothing has been run on a phone yet.
 
 **1. Airport bias correction**
