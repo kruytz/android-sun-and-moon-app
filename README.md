@@ -4,8 +4,54 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 
-# DEC 2026:reviewing integration of real-world, updated, light pollution data into the map
+# DEC 2026:
 
+Both parts are done and build cleanly: `flutter analyze` reports no issues, all 496 tests pass (14 of them new), and the debug APK builds. None of it has been tried on the phone yet: the 3D view, its gestures and the new native function only run on the device.
+
+## 1. Rain and cloud map follows the forecast
+- **Auto-fire:** every successful 7-day forecast update now also fetches the rain and cloud map. This applies to both the automatic and the manual update, with or without an earlier copy.
+  - It is skipped if the map is already loading, you're in flight mode, or the map is under 10 minutes old (the once-a-minute check may have just fetched it).
+  - It also ignores the map's 10-minute wait after a failed fetch, since a forecast that just loaded means the connection works.
+  - The trigger is in [forecast_logic.dart](lib/features/forecast/logic/forecast_logic.dart) and [rain_map_logic.dart](lib/features/rain_map/logic/rain_map_logic.dart).
+- **30-second refresh:** while the card shows "No map data yet.", the Refresh button unlocks 30 s after a press or a failure, and counts down in seconds ("Again in 25 s"). Once a map is showing it goes back to 30 minutes.
+- **Everything else is unchanged:** the forecast still updates automatically every 6 h with the Update button every 30 min, and the map still refreshes itself every 60 min.
+
+## 2. Solar system in 3D (top of the Planets tab)
+- **Data:** positions come from the same JPL ephemeris file the app already uses, through a new native function, `eph_helio`, which gives each body's position and velocity relative to the Sun.
+  - Each orbit is sampled at 360 points in a background thread when the tab opens, then hourly.
+  - Current positions update once a minute.
+- **Drawing:**
+  - each whole orbit in a muted colour;
+  - the last eighth of each orbit in full colour, fading toward its older end;
+  - the Sun, the planets and the Earth, with the nearest drawn on top;
+  - small axis arrows in the corner: ♈ (March equinox), Y, N (ecliptic north).
+- **Controls:**
+  - one finger turns the view, two fingers zoom and roll it;
+  - preset buttons: Top, Tilted, Edge-on, From Earth;
+  - a switch between log and true distances;
+  - a full-screen button.
+
+  The view takes every touch, so scroll the page by dragging outside it.
+- **Tap a planet** to see:
+  - **Where to look**, e.g. "Look SW 224°, alt 18.3°", noting if it's below the horizon.
+  - **Side of the Sun:** "45.1° east of the Sun (evening sky)".
+  - **Drift against the stars**, e.g. "moving ENE 0.81°/day, prograde", or retrograde or near stationary.
+  - **Its orbit:** distance from the Sun, speed, the direction it's heading, and distance from the Earth.
+  - **In the 3D view:** a dashed line from the Earth to the planet and an arrow showing which way it's moving along its orbit.
+
+## Housekeeping
+- The duplicate debug APK was removed after confirming it was identical.
+- Line endings match each folder, and no files are over the size limit.
+- Nothing is committed.
+- I left the old `RainMapPolicy.manualWait` in place even though nothing calls it now, because I don't delete logic without your OK.
+
+## To check on the phone
+- After a forecast update, the rain map fills in by itself.
+- While the map card is empty, Refresh unlocks after 30 s.
+- On the Planets tab the orbits draw and turn on all axes.
+- The "From Earth" preset agrees with the sky panel: planets in the evening sky appear to the left of the Sun.
+- The turning direction feels natural; if it feels reversed, I can flip it.
+---
 14dec :
 I've made all four layout changes, with no logic, data or network changes. Nothing is committed. `flutter analyze` reports no issues, all 485 tests pass (3 new), and the debug APK builds.
 
