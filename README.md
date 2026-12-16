@@ -5,6 +5,40 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+
+The Journeys tab is built and sits between Weather and Sun. The analyzer is clean, all 537 tests pass (16 new) and the debug APK builds. But none of the recording has been tried on a phone yet, so the screen-off, app-closed and restart behaviour is untested.
+
+**What it does:**
+- **Recording:** a native Android service records the GPS track, so it keeps going with the screen off or the app swiped away.
+  - It reads the GPS about once a second, and falls back to the network position while GPS is silent for over 30 seconds.
+  - It drops fixes less accurate than 50 m, impossible jumps, and fixes under 3 m apart when you're standing still.
+  - Android requires a notification while this runs. It's silent and shows "Recording journey · 12.4 km · 0:42", with Pause/Resume and Stop buttons; tapping it opens the Journeys tab.
+  - **After a restart:** recording starts again by itself, and the time the phone was off shows as a gap with no line drawn across it. This needs location set to "Allow all the time"; the app explains this before Android asks. If that's refused, recording picks up the next time you open the app, and the tab tells you.
+- **During the journey:** a live map of the last tenth of the route by distance, with your position, direction of travel, scale bar and north arrow. Below it: distance, elapsed and moving time, current, average and maximum speed, and climb.
+- **Pause / Resume / Stop:** pauses don't add distance, and Stop asks before ending. After Stop, the finished journey opens.
+- **Past journeys:** each has a small route thumbnail. Opening one shows the whole route, colour-graded from blue at the start to red at the finish, with clock times at round intervals along the way. You can zoom in, rename it or delete it. It also has these buttons:
+  - **Save image:** a PNG in your gallery under Pictures › Sun and Moon. The map is 2400 px on its long side, with a footer holding the name, date, figures and a start-to-finish colour key with times.
+    - **Behind the route:** streets from OpenStreetMap when the street data are available (saved, cached, or downloaded if you're online); otherwise coastlines. There's always a scale bar and north arrow.
+  - **Save GPX:** goes to Download › Sun and Moon.
+  - **Street map:** opens the journey on the app's existing street map.
+- **Keep recording reliable:** a small card on the tab showing whether "Allow all the time" is set and whether the app is exempt from battery optimisation, with a button for each.
+
+**Things to know:**
+- The phone can't record while it's fully switched off; that period is always a gap.
+- One bad GPS position that jumps away and back is now left out of distance and top speed; a real U-turn is kept. A test caught this before it shipped.
+- The live tail is drawn without streets behind it, to save battery and data. Only the saved journeys load streets.
+- There are six new Android permissions. Most are granted automatically or only asked for when you first press Start; you'll be asked about notifications, "Allow all the time" and the battery exemption.
+- `dashboard_state.dart` is now 264 lines, one more than before and over the 250-line guideline.
+
+Nothing is committed.
+
+**Worth checking on the phone:**
+1. Start a journey and walk with the screen off; the tail and figures should keep growing.
+2. Swipe the app away, then reopen it; the full track should be there.
+3. Pause and resume from the notification.
+4. Restart the phone mid-journey with "Allow all the time" set; recording should resume and the gap show.
+5. Stop, then save the image and the GPX; check them in the gallery and in Downloads.
+---
 The 3D solar system view is fixed in the code, but I haven't been able to check it on your phone; it should now draw its orbits within a second or two of opening the Planets tab.
 
 **What was wrong:** my mistake from the last round. The orbits are worked out on a background thread so the app doesn't freeze. The way I started that thread sent the whole Planets screen along with it, and Dart refuses to do that, so the work failed straight away. Three things then hid the failure:
