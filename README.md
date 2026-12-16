@@ -5,7 +5,25 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+The 3D solar system view is fixed in the code, but I haven't been able to check it on your phone; it should now draw its orbits within a second or two of opening the Planets tab.
 
+**What was wrong:** my mistake from the last round. The orbits are worked out on a background thread so the app doesn't freeze. The way I started that thread sent the whole Planets screen along with it, and Dart refuses to do that, so the work failed straight away. Three things then hid the failure:
+- The error message went into the page's shared error line, which the live update clears every second, so you never saw it.
+- The next attempt was set for an hour later, and it would fail the same way.
+- The full-screen button only appears once the orbits exist, so it never showed up either.
+
+**What I changed:**
+- **Background thread:** the work now starts from a small standalone function in [orbit_sampler.dart](lib/features/solar_system/logic/orbit_sampler.dart), the same way the rise/set times on that tab already do it.
+- **Fallback:** if the background thread still fails, the orbits are worked out on the main thread instead, which takes about 0.1 s ([solar_system_orbits_logic.dart](lib/features/solar_system/logic/solar_system_orbits_logic.dart)).
+- **Errors you can see:** a real failure now shows in orange inside the card itself, and it tries again after 30 seconds rather than an hour.
+- **Full-screen button:** it now shows all the time. If the orbits aren't ready yet, the full-screen page shows the same "working out" or error message instead of a blank screen ([orbit_card.dart](lib/features/solar_system/presentation/widgets/orbit_card.dart)).
+- **New test:** the orbit work is now sent through a real background thread in the tests, so this mistake would be caught. The old tests never used a background thread, which is how it slipped through.
+
+**Checks:** `flutter analyze` is clean, all 497 tests pass, and the debug APK builds. I deleted the second copy of the debug APK after checking it was identical to the one you install. Nothing is committed.
+
+On the phone, it's worth checking that the full-screen button opens the view and that dragging and pinching work there too. If an error ever shows in the card, send me its text.
+
+---
 Both parts are done and build cleanly: `flutter analyze` reports no issues, all 496 tests pass (14 of them new), and the debug APK builds. None of it has been tried on the phone yet: the 3D view, its gestures and the new native function only run on the device.
 
 ## 1. Rain and cloud map follows the forecast
@@ -52,6 +70,72 @@ Both parts are done and build cleanly: `flutter analyze` reports no issues, all 
 - The "From Earth" preset agrees with the sky panel: planets in the evening sky appear to the left of the Sun.
 - The turning direction feels natural; if it feels reversed, I can flip it.
 ---
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+anything past this iniside readme.md
+
 14dec :
 I've made all four layout changes, with no logic, data or network changes. Nothing is committed. `flutter analyze` reports no issues, all 485 tests pass (3 new), and the debug APK builds.
 
