@@ -6,6 +6,27 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 # DEC 2026:
 
+I've moved everything to the new places and nothing was deleted. The analyzer is clean, all 539 tests pass (2 of them new), and the debug APK builds. I haven't tried it on a phone yet.
+
+**What moved where:**
+- **New Light tab, between Planets and Geo.** Top to bottom: true sky darkness score, TONIGHT, the map, light domes & sources, the Bortle legend, then "How darkness is computed". The cloud-refresh button that was in the old screen's top bar is now in the tab's header.
+- **Journeys tab.** Below recording and above history there's a route planner: the same map, then routes A–D with Compute route, distances, dark sky and daylight along the route, departure time and trip packs.
+- **Top bar.** The moon "Sky darkness" button is gone. The street-map button's "no position yet" message now points to the Light tab.
+
+**How the two tabs share one map:** the old Sky Darkness screen's internals became a single shared object, created once and used by both tabs. So the range, layers, toggles, offline packs, pins, route and trip packs are the same in both: change something on one tab and the other shows it. All the existing logic, drawing and saved data is unchanged; mostly only class names changed, in [sky_brightness_state.dart](lib/features/sky_brightness/presentation/state/sky_brightness_state.dart). The two tab views are in [sky_views.dart](lib/features/sky_brightness/presentation/widgets/sky_views.dart).
+
+**Behaviour changes to know about:**
+- **Loading and updates:** the light-pollution data only starts loading the first time you open Light or Journeys, so app start-up isn't slower. The map's once-a-second update only runs while one of those two tabs is on screen and the app is open.
+- **Position:** the fallback from the old button is kept. If there's no GPS fix, the app first uses its best estimated position. If it still has none, the Light tab asks you to type one, but only once per app run. A "Set position" button in both tab headers lets you ask again. Journeys never pops up the dialog by itself.
+- **Old screen:** the stand-alone Sky Darkness screen still exists in the code, showing everything on one page, but nothing in the app opens it any more.
+
+**Worth checking on the phone:**
+- Change the range or layers on Light, swipe to Journeys, and the map should match.
+- Compute an A→B route on Journeys and it should appear on the Light map too.
+- Trip packs and saved route maps should still be listed after restarting the app.
+
+Nothing is committed.
+---
 The Journeys tab is built and sits between Weather and Sun. The analyzer is clean, all 537 tests pass (16 new) and the debug APK builds. But none of the recording has been tried on a phone yet, so the screen-off, app-closed and restart behaviour is untested.
 
 **What it does:**
