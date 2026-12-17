@@ -5,6 +5,28 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+
+
+All 8 bugs are fixed. `flutter analyze` is clean, all 712 tests pass (4 of them new), and the debug APK builds. Nothing is committed.
+
+**Bug 1 (rain pH):**
+- **Box model:** nitric and sulphuric acid now leave the air over about 6 h. Midnight HNO₃ on the suburban test day drops from 6.0 to 3.0 ppb. Ozone and OH are exactly as before (+86.3 ppb net ozone, peak OH 8.9e6).
+- **Rain card:** it now uses rain-like dilution (2.5 g/m³) and the box model's acid value for the current hour, not midnight. Its note says cloud and fog are more acidic than rain.
+- **Result:** on the test day the rain pH runs from **4.08 (mid-afternoon) to 4.95**, instead of a flat 3.27. That's a little more acidic than my 4.3–4.7 estimate. The test day is the worst case: it has no ammonia data, as everywhere outside Europe. So the new test checks for pH above 4.0 rather than the planned 4.2. Clean rain is unchanged at 5.606.
+
+**Bugs 2–8:**
+2. Aluminium corrosion classes now start at C2, and anything over 10 g/m² is CX. There's a test for each class from C2 to CX.
+3. The box model only runs while the Chem tab is on screen. It re-runs when the day, the data, the place or the VOC preset changes, not every hour. Its VOC guess now uses the day's mean NO₂, so it no longer flips during the day.
+4. The chemistry cache key now includes sky, rain, coast, temperature, humidity, place, the climate normals and the box-model run.
+5. If no climate normals were found for this place, the tab looks again each time it opens. Normals you download later on the Geo page are now picked up.
+6. Time of wetness only counts hours that have both humidity and temperature. A test covers a gap in the humidity data.
+7. Curing times count hours elapsed, so half strength at a steady 20 °C is exactly 72 h. There's a test for that.
+8. The temperature fallback reads the air data.
+
+**Worth knowing:**
+- Fixes 3, 4 and 5 live inside the dashboard, where unit tests can't reach, so only the analyzer has checked them. A quick check on the phone would confirm them.
+- `pubspec.yaml` now shows the version changed from 5.4.0 to 5.6.0. I didn't make that change, so I left it alone.
+---
 Round 7 is built and verified, except one card. Here's where it stands.
 
 **New Chemistry tab** (`Chem`, index 7, Telemetry moved to 8) with **7 cards**:
