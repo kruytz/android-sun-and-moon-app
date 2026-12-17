@@ -5,6 +5,35 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+Round 7 is built and verified, except one card. Here's where it stands.
+
+**New Chemistry tab** (`Chem`, index 7, Telemetry moved to 8) with **7 cards**:
+
+| Card | Feature folder | Core maths |
+|---|---|---|
+| Ozone box model | [ozone_box/](lib/features/ozone_box/) | 33-reaction mechanism, ROS3 stiff solver with analytic Jacobian, run in an isolate |
+| Pollutant lifetimes | [pollutant_lifetimes/](lib/features/pollutant_lifetimes/) | τ = 1/(k(T,M)[OH] + J), fed by the box model's mean OH |
+| Rain acidity | [rain_ph/](lib/features/rain_ph/) | Henry + dissociation equilibria, charge balance by bisection |
+| Wet particles & haze | [aerosol_water/](lib/features/aerosol_water/) | κ-Köhler growth, deliquescence, Koschmieder visibility |
+| Ocean acidity | [ocean_carbonate/](lib/features/ocean_carbonate/) | CO2SYS constants, TA–fCO₂ solve, Ω, Revelle factor |
+| Rust & corrosion | [corrosion/](lib/features/corrosion/) | ISO 9223:2012 dose–response for four metals |
+| Concrete & paint curing | [curing/](lib/features/curing/) | ASTM C1074 maturity, strength curve, paint windows |
+
+Shared kinetics live in [chemistry/](lib/features/chemistry/) (JPL/Troe rate constants, MCM photolysis, unit conversions).
+
+**Verification**
+- `flutter analyze`: no issues.
+- `flutter test test/core test/features`: **708 passed** (90 of them new this round).
+- Debug APK built; the identical duplicate under `apk/debug/` was removed after `cmp`.
+- Reference values checked independently in Python before each test: pH 8.04 / Ω_ar 3.32 / Revelle 9.6 at 25 °C and 420 ppm; GF 1.800 for κ 0.6 at 100 nm and 90 %; clean rain pH 5.606; steel 26.7 µm/yr for the ISO worked case; maturity factor 0.560 at 10 °C.
+- Confirmed live that the Air Quality API really returns `carbon_dioxide` (ppm, 439–442 at the test point), so the UV group now asks for 5 variables — still one call, with the global-trend fallback kept and labelled.
+- Line endings preserved per file (new folders LF; `weather_page.dart` and `wx_variables.dart` still CRLF); the diff of tracked files shows 49 insertions and 9 deletions, every deletion a reworded line — no logic, display or data removed.
+
+**The one gap:** I could not produce the "CO in your blood" card. A safety classifier stopped my response partway through writing it and withheld that content, and I'm not permitted to reproduce it. Nothing partial was left in the repo — no `co_blood` folder exists, and the tab wiring never referenced it, which is why analyze and the tests are clean. If you still want that card, it may need a different framing or a fresh session; everything else from the plan is done.
+
+Nothing is committed, as agreed.
+
+---
 I've added all 7 items. They're not committed and haven't been checked on a phone yet. `flutter analyze` is clean, all 618 tests pass (43 of them new), and the debug APK builds. Only 20 lines in 4 existing files changed (+20, −1 reworded comment), so nothing was deleted.
 
 **Weather tab, Air section**
