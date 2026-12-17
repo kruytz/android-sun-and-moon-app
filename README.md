@@ -5,6 +5,47 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+I've added all 7 items. They're not committed and haven't been checked on a phone yet. `flutter analyze` is clean, all 618 tests pass (43 of them new), and the debug APK builds. Only 20 lines in 4 existing files changed (+20, −1 reworded comment), so nothing was deleted.
+
+**Weather tab, Air section**
+- **Smog chemistry** (below Air Quality):
+  - how many minutes an NO₂ molecule lasts in today's sunlight before it is split;
+  - a 24-hour chart of that rate next to the forecast ozone and NO₂;
+  - the hours when ozone is made fast (strong sun, NO₂ present, 25 °C or warmer) and the ozone peak;
+  - each gas in ppb at your actual temperature and pressure, as well as at the standard 25 °C / 1 atm.
+- **Oxygen per breath** (below Air Density):
+  - % of a sea-level breath and oxygen pressures in the air, airways and lungs;
+  - the equivalent standard-atmosphere height and O₂ molecules per breath;
+  - a typical resting SpO₂ range, labelled "typical, not a reading".
+
+**Geo tab**
+- **Wave physics** (below Ocean Tide):
+  - wave power in kW per metre of coast, wavelength, crest and energy speeds;
+  - the expected highest of 1000 waves and the swell's share of the energy;
+  - seawater density and speed of sound;
+  - roughly how far away and when the swell formed, shown only when the swell period falls steadily.
+- **Oxygen in water**: the most oxygen fresh water and seawater can hold at today's pressure, with a 0–35 °C curve and fish thresholds. I added a slider for a pond or tank temperature; it starts at this week's mean air temperature.
+- **Your place on the globe** (below Gravity):
+  - distances to the equator, tropic, polar circle and pole;
+  - how far the tropics drift each year and since 2000;
+  - the daily lap around the Earth's axis and the Foucault pendulum period;
+  - km per degree here, and the dates the Sun is straight overhead, or the highest it ever gets.
+- **Frost depth and lake ice**: freezing and thawing degree-days since 1 July (1 January in the south), ice a still lake could have grown, and ground frost depth adjusted for today's snow, now and in 7 days. It says in red: "Estimate only: never use it to decide whether ice is safe".
+- **Climate type (Köppen)**: your class (e.g. Cfb, "temperate oceanic"), why it was chosen, and a 12-month temperature and rain chart. It downloads only when you tap "Work out", and the result is kept on the phone for good.
+
+**Changes from the plan**
+- **Frost and Köppen cards** fetch their own data inside the card, the way the Earthquakes card does, instead of through new dashboard part files. This keeps the dashboard smaller.
+- **New downloads:**
+  - Frost makes two small Open-Meteo requests at most every 12 hours while the Geo tab is open, with a saved copy for offline.
+  - Köppen sends 30 yearly requests once per place, about 160 of Open-Meteo's 10,000 free daily calls and under 1 MB.
+- **Sea request:** I added `swell_wave_period` to it (9 variables, still one call), so swell origin only appears after the sea data next refreshes.
+- **Two test values in the plan were wrong:** J(NO₂) at 60° zenith is 5.77e-3 /s (not 7.0e-3), and the distance from the equator at 51.5° is 5707.7 km (not 5705). The tests use the checked values.
+- **Bug fixed:** my smog code worked out "the start of this hour" in local time and went wrong when given a UTC time. It now works in any time zone.
+
+On the phone it's worth checking: the Wave and Oxygen-in-water cards near a coast, the Frost card on a winter day, and the Köppen button followed by its saved result in flight mode.
+
+The duplicate APK was removed after `cmp` confirmed it was identical; the build is at `build/app/outputs/flutter-apk/app-debug.apk`.
+---
 I've fixed both problems, but haven't seen them on a phone yet. `flutter analyze` is clean, all 575 tests pass, and the debug APK builds. Nothing is committed.
 
 **1. Day & Night on Earth (Sun tab).** The "too bright" day colour was a drawing bug, not just the colour choice. The map image's colours weren't scaled by their transparency the way Flutter expects. As a result, the faint day wash came out as a nearly solid yellow on top of the coastlines, and the twilight blues were too bright too.
