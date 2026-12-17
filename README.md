@@ -5,7 +5,38 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+All 13 Round 5 items are built, but none of it has been tried on a phone yet. `flutter analyze` is clean, all 569 tests pass, and the debug APK builds. Nothing is committed.
 
+**What's new, by tab:**
+- **Journeys:**
+  - **Sun side & glare:** for a planned route, a card in the planner shows which side the Sun is on and when you face glare. A recorded journey shows the same from its real GPS headings.
+  - **Elevation profile & splits:** height and speed graphs, plus time, pace and climb for each km.
+  - **Back before dark:** while recording, it shows whether you'd get back to the start before sunset.
+  - **Exposure replay:** time in daylight, twilight and dark, UV dose, temperature and rain. It is saved with each journey.
+- **Sun:** a year-of-daylight heatmap and a sun path chart. The chart uses your terrain skyline if you've downloaded it.
+- **Light:** a 30-night dark-sky calendar (it fills in a night at a time), stars and objects you can see tonight, and dates when the zodiacal light can be seen.
+- **Geo:** four new cards at the end of the tab:
+  - **Recent earthquakes:** nearby M2.5+ and worldwide M5.5+ from USGS, still shown offline from the saved copy.
+  - **Plate drift & antipode:** which plate you're on and how fast it moves (London: about 2.3 cm a year to the north-east), plus your antipode, its distance to the nearest coast, and the nearest and farthest cities.
+  - **Visible peaks:** a 360° panorama you slide sideways, with the named peaks that rise to your skyline. It needs the terrain downloaded from the Sun tab's terrain card.
+  - **Horizon & line of sight:** how far your horizon is, and whether a point is visible from where you are. The point can be typed in, a nearby peak, or route stop B.
+
+**Things to know:**
+- **Downloads:** earthquakes, peak names and plate outlines are each fetched once, sent without any personal data, and saved for offline use. Peak names need the network once for each area you're in.
+- **Line of sight:** hills are only counted when the target is within about 100 km and the terrain is downloaded. Otherwise it uses a smooth Earth, and the card says so.
+- **Messier list:** objects M93–M110 came from a summary, not the page itself, and I checked them only against my own knowledge.
+- **Plates:** smaller plates such as Amur, Sunda and the Caribbean are not in the motion model, so the card names the plate but shows no speed.
+- **Line-ending fix:** I converted one new Light-tab file, `dark_calendar.dart`, to Windows line endings to match its folder. I also removed the identical duplicate debug APK as before.
+
+**Worth checking on the phone:**
+- **Journeys:** plan a route and look at the sun-side strip. Record a short walk and open the details.
+- **Sun:** the heatmap and the sun path chart.
+- **Light:** the calendar filling in.
+- **Geo:** peaks labelled on the panorama, and a line-of-sight check to a peak.
+
+Do you want me to commit all of Rounds 4 and 5 on the `feature-first-refactor` branch?
+
+---
 I've moved everything to the new places and nothing was deleted. The analyzer is clean, all 539 tests pass (2 of them new), and the debug APK builds. I haven't tried it on a phone yet.
 
 **What moved where:**
