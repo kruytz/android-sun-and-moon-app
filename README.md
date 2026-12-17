@@ -5,6 +5,23 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+I've fixed both problems, but haven't seen them on a phone yet. `flutter analyze` is clean, all 575 tests pass, and the debug APK builds. Nothing is committed.
+
+**1. Day & Night on Earth (Sun tab).** The "too bright" day colour was a drawing bug, not just the colour choice. The map image's colours weren't scaled by their transparency the way Flutter expects. As a result, the faint day wash came out as a nearly solid yellow on top of the coastlines, and the twilight blues were too bright too.
+- I fixed that in [day_night_field.dart](lib/features/day_night_map/logic/day_night_field.dart) and changed the day colour to a softer cream.
+- The day side should now be a light tint with the outlines clearly visible, and the twilight bands are back to the darker blues they were meant to be.
+- As you agreed, the Light tab's glow map had the same bug in a milder form and is fixed too ([sky_glow_logic.dart](lib/features/sky_brightness/logic/sky_glow_logic.dart)). It should look less washed-out.
+
+**2. Moon colour (Moon tab).** The app painted the Moon's physical colour, which is quite warm, without allowing for the eye adjusting to it at night.
+- **High Moon:** now drawn as the eye sees it. It goes from peach (#FFD8AE) to almost white (#FFF8F2), with a faint warmth left. The new logic is in [moon_seen_colour.dart](lib/features/moon/logic/moon_seen_colour.dart).
+- **Low Moon:** still orange, but softer, for example #FF9A46 becomes #FFAC69.
+- **Total eclipse:** stays copper.
+- **Below the horizon:** the Moon is drawn plain grey instead of red. The row says "below the horizon: drawn untinted (horizon colour #…)".
+- **Row text:** it now shows both values, for example "seen #FFF8F2 · physical #FFD8AE · 4189 K · 60.0° up". The physical colour code, temperature and altitude are all kept.
+
+On the phone, check the coastlines on the day side of the map, and the Moon's colour when it is high, low and below the horizon.
+---
+
 All 13 Round 5 items are built, but none of it has been tried on a phone yet. `flutter analyze` is clean, all 569 tests pass, and the debug APK builds. Nothing is committed.
 
 **What's new, by tab:**
