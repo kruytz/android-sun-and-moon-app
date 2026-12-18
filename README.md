@@ -5,8 +5,36 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+The Weather tab's rain forecast is now corrected with the 3 nearest airports, worldwide, and the correction moves with you when you travel. It all runs from free sources with no API key: airport reports from aviationweather.gov and model forecasts from Open-Meteo. The analyzer is clean, all 732 tests pass (20 of them new), and the debug APK builds; I removed the identical duplicate APK. I haven't seen it running on a phone. Nothing is committed.
 
+I checked it against live data for Boston. The three airports found were Logan (4 km), Norwood (21 km) and Hanscom (23 km). Over the last 48 h there was a snow event, and the app's usual forecast (best match) missed 27 of the 48 hours with snow or rain. ECMWF missed 1, so ECMWF now gets about 41 % of the weight in the blend and best match 13 %.
 
+**How the correction works:**
+- **Model blend:** each of the 4 models is scored on whether it got rain right at the airports over the last 48 h, and the better ones count more. If there has been little rain, they count nearly equally, so a few hours can't swing it.
+- **Nowcast:** what the airports report right now adjusts the next few hours. Airports closer to you, and those the wind is blowing from toward you, count more. The effect fades over about 3 h and stops after 6 h.
+- **Measured past rain:** US and Canadian airports with rain gauges supply actual amounts, which replace the model in the Rain totals card. Elsewhere, airports report whether it is raining and how hard, but not how much, so this part only works in North America.
+- **What it changes:** the rain amounts and chances across the whole rain section, plus the rain totals and the evapotranspiration rain figure. The uncorrected model is still kept.
+
+**What you'll see:**
+- A one-line note under the rain outlook saying which airports corrected it.
+- A new **Rain stations** card in Forecast accuracy. It shows each airport's latest report, what the correction changed (for example the next 3 h's millimetres and chance of rain), and each model's record.
+- It uses the same switch as the existing airport correction, and that switch is also on the new card.
+
+**When you travel:**
+- New airports are picked after you move more than 10 km.
+- Reports refresh every 30 min and the models every 3 h, only while the Weather tab is open.
+- If you are more than 25 km from where the airports were picked, the correction stops, so another region's airports are never used.
+- It is off in flight mode, for saved cities and for trip-pack forecasts.
+- With no airport within 100 km, the forecast stays as the model gave it and the card says so.
+
+**Changes from the plan:**
+- The correction class is in `lib/core/weather/rain_adjust.dart` instead of the feature folder, because the shared weather data class needs it.
+- When the blend wants more rain, the extra is added rather than multiplied, so a trace of rain in the model can't be blown up into a downpour.
+- Drifting or blowing snow (DRSN, BLSN) doesn't count as precipitation falling.
+- The thunderstorm card still uses the uncorrected model.
+
+The main new code is in [lib/features/rain_stations/](lib/features/rain_stations/), and the tests are in [test/features/rain_stations/](test/features/rain_stations/). Separately, there is an empty folder `test/features/co_blood` left over from the card that was dropped; I didn't touch it.
+---
 All 8 bugs are fixed. `flutter analyze` is clean, all 712 tests pass (4 of them new), and the debug APK builds. Nothing is committed.
 
 **Bug 1 (rain pH):**
