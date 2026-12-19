@@ -5,6 +5,32 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+
+The Journeys tab now has an **In-flight position** card that finds your position without GPS, and the app uses it automatically. The analyzer is clean, all 747 tests pass (15 of them new), and the debug APK builds; I removed the duplicate APK. I haven't been able to test it on a real flight. Nothing is committed.
+
+**Three new sources:**
+- **Aircraft Wi-Fi portal:** many aircraft serve their moving-map position on the onboard Wi-Fi for free, without buying internet. While you're flying, the app asks every 10 s at the known Panasonic, Southwest and American Airlines addresses. It reads any portal's data format, including Panasonic's coded coordinates, and ignores airport coordinates. Accuracy is about ±0.5 km.
+- **Discover portal:** an in-app browser for other airlines. Join the aircraft Wi-Fi, open the portal's flight-map page, and any coordinates the page loads are picked up. Tap **Use** and the app keeps asking that address.
+- **ADS-B by callsign:** opt-in, and only if you've bought onboard internet. It asks adsb.lol and adsb.fi every 30 s. The flight number is converted for you (SQ322 becomes SIA322), and it's about ±200 m where ground receivers hear the plane. airplanes.live, which the zip used, now needs an API key, so I used adsb.fi instead. Both worked live today and found SIA322 over Germany.
+- **Flight plan and seatback cues:** this works with no signal at all.
+  - Pick From and To from about 3,200 airports bundled for offline use (or "here" at the gate), set the flight time, and tap **Took off now** at wheels-off.
+  - The position moves along the direct route, slower during the climb and descent.
+  - **Seatback says…** takes the time to go, the distance to go, or coordinates read off the screen. Each one shrinks the error circle.
+  - If the cabin pressure starts rising, the card suggests that the descent has begun and offers about 30 min to go. You confirm it; it's never applied on its own.
+
+**How it is used:**
+- The card shows the coordinates in decimal and degrees/minutes/seconds, with a copy button, the error radius and the method used.
+- After 20 s without a GPS fix, the best estimate becomes your position for the sun, moon and window-side figures. It only takes over once it's tighter than the existing coasting estimate, or when what's in use is a fix saved before the flight.
+- Any real GPS fix replaces it at once, as before.
+
+**Choices I made and limits:**
+- **Ground speed:** a fix's own ground speed is trusted for 30 minutes before the plan's average speed takes over, since it includes the wind.
+- **Plain http:** only the listed portal sites (Panasonic, Southwest, American, and neverssl.com, which the Discover screen starts at). A portal on any other http address will fail, and the Discover screen says so; https works everywhere. More portal sites can be added in [network_security_config.xml](android/app/src/main/res/xml/network_security_config.xml).
+- **Portal addresses** are undocumented and can change, so they can only really be tested on board.
+- **New package:** `flutter_inappwebview` 6.1.5, for the Discover browser. The airport list can be regenerated with [tools/make_airports.py](tools/make_airports.py).
+
+The new code is in [lib/features/inflight_position/](lib/features/inflight_position/). I also changed the position pipeline, the Journeys tab and the Android manifest; every changed line in those files is an addition or a replacement. `inflight_gps.zip` is still untracked in the project root.
+---
 The Weather tab's rain forecast is now corrected with the 3 nearest airports, worldwide, and the correction moves with you when you travel. It all runs from free sources with no API key: airport reports from aviationweather.gov and model forecasts from Open-Meteo. The analyzer is clean, all 732 tests pass (20 of them new), and the debug APK builds; I removed the identical duplicate APK. I haven't seen it running on a phone. Nothing is committed.
 
 I checked it against live data for Boston. The three airports found were Logan (4 km), Norwood (21 km) and Hanscom (23 km). Over the last 48 h there was a snow event, and the app's usual forecast (best match) missed 27 of the 48 hours with snow or rain. ECMWF missed 1, so ECMWF now gets about 41 % of the weight in the blend and best match 13 %.
