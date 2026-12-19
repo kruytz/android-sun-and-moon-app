@@ -5,7 +5,35 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+I added all five upgrades you picked to the Weather tab's lightning chance. Analyze is clean, all 773 tests pass (747 before plus 26 new), the APK builds, and a live run on real forecasts gives sensible numbers. Nothing is committed.
 
+**What changed:**
+- **Parcel ascent:** the app now lifts air parcels (from the surface, 850 hPa and 700 hPa) through the forecast levels. That gives an estimated CAPE and cloud-top temperature. The code is in [parcel_ascent.dart](lib/features/weather/logic/parcel_ascent.dart).
+  - **Cloud tops:** storms charge at about −10 to −20 °C. Tops in that band scale the chance by 0.5 to 1. Tops warmer than −10 °C cap it at 5 %, but only while the model's own CAPE is below 800 J/kg, so the coarse levels can't overrule strong model CAPE.
+  - **Elevated storms:** when the most unstable parcel starts aloft above a cool surface layer (often at night), its CAPE counts, and while air is rising aloft its weaker inhibition (CIN) eases the cap.
+- **Vector shear:** shear between 10 m and 500 hPa now uses wind direction as well as speed. Without directions it falls back to the speed difference.
+- **CAPE by moisture:** the column water vapour picks the CAPE curve: tropical above 45 mm, a new cold/dry-air curve below 10 mm, mid-latitude in between. Without water vapour it uses latitude, as before.
+- **Dry thunderstorms:** the 5 % no-rain cap can rise to at most 25 %, but only when all of these hold: cold tops, moist mid-levels, rising air and very dry air near the ground. The card then says "dry thunderstorms possible … (lightning can start fires)".
+- **24-hour estimate:** hours are grouped into storm episodes instead of being treated as independent. The card now shows "≈ X %" with the number of episodes, and the old upper bound is still listed beside it.
+- **Display:** the card has a new TOPS / PARCEL row. The CAPE line shows the water vapour and regime, and SHEAR says "vector" when directions are known. The explanation paragraph is rewritten.
+
+**Live check:**
+
+| Place | Cloud tops | Regime | Effect |
+|---|---|---|---|
+| Singapore, Darwin | −40 to −51 °C | tropical (61–68 mm) | hourly chances unchanged; 24 h figure ≈ 87 % and ≈ 93 % (bounds 100 % and 99 %) |
+| Denver, Tromsø | none (stable air) | cold (6–12 mm) | 0–1 % |
+
+Today's data had no warm-top, elevated or dry-storm hours, so those three paths are covered by the tests only.
+
+**Decision for you:** the storm request now asks for 9 more variables, which costs about 2 Open-Meteo API calls every 3 hours while the Weather page is open. Two existing tests required every group to fit in one call (10 variables). I let the storm group alone go up to 20, as the plan intended. If you'd rather keep strictly one call per group, I can split the new variables into a separate group fetched alongside it.
+
+Nothing was deleted. Every removed line in the diff is a rewritten or extended version, and the old "≤" upper bound and the "% tropical" text still show when their data is there.
+
+Saved forecasts from before this change don't have the new variables, so those hours get the old behaviour until the next refresh.
+
+Want me to commit this?
+---
 The Journeys tab now has an **In-flight position** card that finds your position without GPS, and the app uses it automatically. The analyzer is clean, all 747 tests pass (15 of them new), and the debug APK builds; I removed the duplicate APK. I haven't been able to test it on a real flight. Nothing is committed.
 
 **Three new sources:**
