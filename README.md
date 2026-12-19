@@ -5,6 +5,73 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+
+
+The Sun, Moon, Geo and Telemetry tabs now have subtabs, and there's a gear icon at the top right that opens the new settings page. Analyze is clean, all 786 tests pass (773 before plus 13 new), and the APK builds. I haven't run it on a phone, so the layout hasn't been checked on a real screen yet. Nothing is committed.
+
+## 1. Subtabs: where every widget went
+
+The subtab strip stays fixed at the top of each tab and works by tapping only, so swiping still moves between the main tabs. The app remembers the last subtab you chose on each tab, even after restarting. Every card still appears exactly once; I checked this by counting.
+
+**Sun: NOW · TIMES · SKY · YEAR**
+
+| Subtab | Widgets |
+|---|---|
+| NOW | Solar azimuth and altitude, the Match Almanac / Geometric / Use local terrain switches, sun clock and shadow, air mass, day–night world map |
+| TIMES | Twilight, golden and blue hour bands with the flight note, terrain card, light quality with the aerosol and ozone sliders, green flash, sunrise and sunset per wavelength |
+| SKY | Sunset colour, rainbows and halos, sky colour, sky polarisation, noctilucent clouds, refraction and ducting |
+| YEAR | Daylight trend, the year against the clock, sun paths, solar eclipses |
+
+**Moon: NOW · DETAILS · CYCLE**
+
+| Subtab | Widgets |
+|---|---|
+| NOW | Supermoon / micromoon banner, Moon azimuth and altitude, illumination card, moonrise and moonset |
+| DETAILS | Lunar metrics, Moon orientation |
+| CYCLE | Moon cycle with the calendar, lunar eclipses |
+
+The illumination and lunar metrics cards moved unchanged into a new file, [moon_cards_section.dart](lib/features/moon/presentation/moon_cards_section.dart), to keep the Moon page file short.
+
+**Geo: SPACE · EARTH · SEA · LAND**
+
+| Subtab | Widgets |
+|---|---|
+| SPACE | Aurora, space weather, cosmic radiation, the flight-mode pause note |
+| EARTH | Magnetic field, earth tide, gravity, the globe card, earthquakes, plate drift |
+| SEA | Ocean tide, waves, water oxygen |
+| LAND | Frost and ice, climate type, peaks, line of sight |
+
+**Telemetry: SENSORS · POSITION · DEVICE**
+
+| Subtab | Widgets |
+|---|---|
+| Every subtab, at the top | The live / paused status, Pause / Resume, Copy all (still copies everything), the rate selector |
+| SENSORS | Sensors |
+| POSITION | Flight card (flight mode only), GNSS, raw location |
+| DEVICE | System, radio |
+
+Switching Telemetry subtabs doesn't restart the live sensor feed.
+
+## 2. Settings page (gear icon, top right)
+
+- **Live position:** coordinates, altitude, where the fix came from, its accuracy and age, whether location services are on, and whether location is set to approximate. It warns when a saved city or flight mode is active.
+- **Device permissions:** location while using the app, precise location, location all the time, physical activity, notifications and battery optimisation. Each one shows what it's for, its state, and an Allow button (or Settings, if Android has blocked it). The page reads them again when you come back from Android's settings. The permissions Android grants at install are listed too.
+- **Downloads for here:** terrain horizon (Sun), light-pollution map (Light), peaks, tectonic plates, frost season, the detailed local coastline, and climate normals (all Geo). Each has its own Download button.
+  - **Download all for here** fetches the unsaved items one after another, with progress and a "Stop after this" button.
+  - It leaves out the climate normals: they take about 160 Open-Meteo requests, so they have their own button and ask first.
+  - The street map areas, trip pack and route map pack depend on a map area or a route, so they get an Open button that takes you to the right page.
+  - Downloads are disabled offline or in flight mode, with a note saying why.
+- **Data freshness:** how old each weather feed, the 7-day forecast, the rain stations and space weather are, and how far away each was made. There's a "Refresh weather now" button.
+- **Storage:** the size of each offline set and the phone's free space. Each set has a delete button that always asks first.
+
+## Changes to note
+
+- **Geo refreshes:** the plan said the tide refresh would move into the EARTH subtab. I kept all of Geo's background refreshes running for the whole tab, as before, so no card can miss its data.
+- **World coastline:** it ships inside the app, so the downloads list offers the detailed local coastline instead.
+- **Small additions outside the new feature:** a "saved here?" check for the detailed coastline, the path pack's size, the street-tile cache size, and some public hooks on the shared map so settings can start the same pack downloads and deletes the Light tab uses.
+
+Want me to commit this?
+---
 I added all five upgrades you picked to the Weather tab's lightning chance. Analyze is clean, all 773 tests pass (747 before plus 26 new), the APK builds, and a live run on real forecasts gives sensible numbers. Nothing is committed.
 
 **What changed:**
