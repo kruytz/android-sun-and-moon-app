@@ -5,8 +5,31 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+I fixed the three Settings bugs, and a journey in progress now shows both ways: on streets on the Journeys card, and live on the street map. `flutter analyze` is clean and all 792 tests pass (786 before, plus 6 new). The debug APK built; I didn't test on a phone, so the live map hasn't been seen moving on a real walk. Nothing is committed.
 
+**Answer to your question:** before this change, a journey being recorded only appeared on the grey card. The street-and-coast backdrop and the Street map button were only on a finished journey's page.
 
+**Settings fixes**
+- **Saved city:** the Live position card no longer shows an accuracy and fix time from the unused GPS estimate when a saved city is active ([settings_source_logic.dart](lib/features/settings/logic/settings_source_logic.dart)).
+- **"Saved copy" tag:** Data freshness now also tags the offline copies shown when a fetch failed, for rain, storm, sky, air quality, upper air and sea. Before, only trip-pack copies were tagged.
+- **"Location all the time":** Allow now asks for "while using the app" first when that isn't granted yet. Android ignores the background request until then ([permission_logic.dart](lib/features/settings/logic/permission_logic.dart)).
+
+**Journey on the card**
+- The live card now draws the streets around the tail. It uses saved or cached map tiles first, downloads missing ones when online, and falls back to coastlines. This is the same loader the finished-journey view uses.
+- It loads an area 50% bigger than the tail on each side, at least about 1 km across. It only loads again when the tail leaves that area or gets much smaller than it, so it isn't fetching tiles every 2 seconds. After a failed or empty load it waits a minute before retrying, and keeps showing what it had.
+- The rule is in [journey_live_backdrop_rule.dart](lib/features/journeys/logic/journey_live_backdrop_rule.dart), and the live state is in a new [journey_live_view.dart](lib/features/journeys/state/journey_live_view.dart).
+
+**Journey on the street map**
+- A **Street map** button under the live tail opens the real street map with the whole route so far, coloured from start to finish, plus a green dot on your newest position.
+- It redraws on every 2-second check while the map is open. Checking keeps running because opening the map doesn't move you off the Journeys tab.
+- The new layer is [journey_live_street_layer.dart](lib/features/journeys/presentation/widgets/journey_live_street_layer.dart). It is wired up in [journeys_tab.dart](lib/features/journeys/presentation/widgets/journeys_tab.dart) (now 240 lines) and [journey_live_card.dart](lib/features/journeys/presentation/widgets/journey_live_card.dart).
+
+**Tests**
+- [journey_live_view_test.dart](test/features/journeys/journey_live_view_test.dart) checks the load area and its minimum size, when it reloads, the one-minute wait, and that a load finishing after the journey ends is thrown away.
+- [journey_live_street_layer_test.dart](test/features/journeys/journey_live_street_layer_test.dart) checks that the route and the dot redraw as the track grows.
+
+All the files I edited were already LF and stayed that way; the plan wrongly said they were CRLF. I removed the duplicate APK after confirming it was identical, so the one to install is `build/app/outputs/flutter-apk/app-debug.apk`.
+---
 The Sun, Moon, Geo and Telemetry tabs now have subtabs, and there's a gear icon at the top right that opens the new settings page. Analyze is clean, all 786 tests pass (773 before plus 13 new), and the APK builds. I haven't run it on a phone, so the layout hasn't been checked on a real screen yet. Nothing is committed.
 
 ## 1. Subtabs: where every widget went
