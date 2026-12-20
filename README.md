@@ -5,6 +5,45 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 
 # DEC 2026:
+
+
+Notifications are built for everything you listed, plus the three extras you picked: frost / freezing rain, eclipse visible here, and nearby earthquake. Each has its own switch in a new **Notifications** section in Settings, between Device permissions and Downloads. `flutter analyze` is clean, all 822 tests pass (30 of them new), and the debug APK builds. I haven't run it on a phone, so no notification, alarm or background check has fired on a real device yet. Nothing is committed.
+
+**When each one fires** (weather ones look at now and the next 2 hours):
+
+| Notification | Fires when |
+|---|---|
+| Rain | at least 3 of the 4 models (best match, ECMWF, GFS, ICON) have ≥ 0.2 mm in an hour, and the rain chance is ≥ 70 % |
+| Lightning | chance above 75 % |
+| UV | UV after cloud above 10 (the same value as the UV meter) |
+| Air quality | US AQI above 150 |
+| Heat stress | NWS heat index above 37 °C |
+| Frost / freezing rain | frost likely tonight (once per night), or freezing rain now (once per day) |
+| Sunrise, sunset, moonrise, moonset | at the time, or 10 or 30 min before (one setting for all four) |
+| Eclipse visible here | 18:00 the evening before, and 30 min before it starts |
+| Nearby earthquake | magnitude 5 or more within 300 km in the last 24 h, once per quake |
+
+- **No repeats:** a weather alert fires once per episode. It comes back only after the condition has been gone for at least an hour, and never within 6 hours of the last one.
+- **Same numbers as the tabs:** the checks use the same forecast data and calculations the cards use, and the sun and moon times come from the Sun and Moon tabs' own solvers.
+- **Tapping** a notification opens its tab (Weather, Sun, Moon or Geo).
+
+**How the checks run**
+- **App closed:** an Android background job runs about every 30 minutes at your last position in use. It only fetches weather that is due by the app's usual refresh rules, and doesn't use any forecast copy older than 6 hours. It skips in flight mode.
+- **App open:** the same check runs every 5 minutes on the data the app already has, and the background job stands down meanwhile.
+- **Sun and moon times** are worked out 7 days ahead each time the app runs. If you don't open the app for over a week, they stop; Settings shows the date they run until.
+
+**Worth knowing**
+- **Everything is on by default.** That includes four sun and moon notices a day; "All off" / "All on" and the individual switches are in Settings.
+- **Exact times:** on Android 12 and later, sun and moon notices are exact only if you allow "Alarms & reminders". Otherwise they can be up to about 10 minutes late. Settings shows which, with a button to change it.
+- **Background timing:** Android can run the 30-minute check later than scheduled, especially in battery saving.
+- **Eclipses** only get scheduled once the app's eclipse search has run. The alerts now start that search if it hasn't happened yet.
+
+To try it on the phone, use "Send a test notification" in Settings, and check that both permissions show as allowed.
+
+To share one calculation between the cards and the alerts, I moved two small pieces of code into their own files. The heat-stress inputs went to [heat_inputs.dart](lib/features/heat_stress/logic/heat_inputs.dart), and the hours used for the frost outlook went to [night_hours.dart](lib/features/weather/logic/night_hours.dart). The Weather tab now calls them, with the same results as before.
+
+The new code is in [lib/features/alerts/](lib/features/alerts/) and the new Settings section is [notifications_section.dart](lib/features/settings/presentation/widgets/notifications_section.dart). The dashboard hook-up is in [alerts_logic.dart](lib/features/dashboard/logic/alerts_logic.dart) and [alerts_schedule_logic.dart](lib/features/dashboard/logic/alerts_schedule_logic.dart). On Android, there are five new `Alert*.kt` files, plus small edits to `MainActivity.kt`, `JourneyBootReceiver.kt` (alarms are set again after a reboot) and the manifest (adds the exact-alarm permission).
+---
 I fixed the three Settings bugs, and a journey in progress now shows both ways: on streets on the Journeys card, and live on the street map. `flutter analyze` is clean and all 792 tests pass (786 before, plus 6 new). The debug APK built; I didn't test on a phone, so the live map hasn't been seen moving on a real walk. Nothing is committed.
 
 **Answer to your question:** before this change, a journey being recorded only appeared on the grey card. The street-and-coast backdrop and the Street map button were only on a finished journey's page.
