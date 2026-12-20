@@ -6,7 +6,44 @@ link to apk app install (all versions are arms64, v8a): https://drive.google.com
 
 # DEC 2026:
 
+I've added all six features (7, 10, 11, 18, 21, 23) and extended the wind, gust and fog information (16). Analysis is clean, all 862 tests pass (822 before plus 40 new), and the debug APK builds. None of it has run on a phone yet. The planet search and the calendar writing depend on Android, so the unit tests only cover their pure logic. Nothing is committed.
 
+**Was 16 already there?** Partly. The NOW card had wind speed, visibility and tonight's fog risk, and the 7-day forecast had daily max gust. Hourly gusts, wind direction now, Beaufort, gust timing, fog timing and fog type were missing.
+
+**What's new**
+- **Wind & fog (16):** a new WIND & FOG card right after NOW. It shows:
+  - **Wind:** wind and direction now with Beaufort, gusts and how gusty it is, the strongest gust in the next 24 h, hours with gale-force gusts, wind shifts within 6 h, and wind power.
+  - **Everyday guide:** umbrella, cycling and drone, each with when it gets better.
+  - **Fog:** fog, mist or haze now, the lowest visibility in the next 12 h, when fog starts and clears, its type, and a dense-fog driving warning.
+  - **Notifications:** two new ones, gusts of 62 km/h or more and fog under 1 km. Hourly gusts were added to the storm request (20 variables, within the existing limit).
+- **Calendar (7):** writes to the phone's calendar; a Google calendar there syncs to Google Calendar. "Add to calendar" first asks you to sign in to Google and allow calendar access. If there's no Google account, it offers sign-in or a phone-only calendar. Then you choose:
+  - **What:** sunrise/sunset, golden/blue hours, moon times and phases, eclipses, planet events.
+  - **How far:** 7, 30 or 90 days.
+  - **Reminder:** none, 10 or 30 min before.
+
+  The app's earlier events in that span are replaced. Settings has a CALENDAR section with the same sign-in and allow buttons, the account status, and "Remove the app's events" (asks first).
+- **Auto-download (10):** a switch under Settings → Downloads, off by default. About every 12 h while charging on Wi-Fi it saves terrain, the light-pollution map, peaks, plates, frost season and coastline for your last place. It also runs when the app opens on Wi-Fi while charging. It never downloads climate normals or route packs.
+- **Term explanations (11):** a "?" on the 55 Sun, Moon, Geo and Light cards opens plain explanations (123 terms). Settings → Glossary lists them all, with search.
+- **Vitamin D window (18):** shown under the burn table in the UV meter, for the skin type you highlight there. It shows today's window, the best time, minutes needed from 10:00, 12:00 and 15:00, a "vitamin D winter" note, and a 12-month strip.
+- **Planet events (21):** a COMING EVENTS card on the Planets tab for the year ahead: close planet pairs, Moon passes and occultations, oppositions, and Mercury/Venus best elongations, with where and when to look at dusk or dawn. It also adds a "Planet events" notification and calendar export.
+- **Weather log (23):** a new "Log" section on the Weather tab, one record per day where you were. It shows a monthly chart, totals and record days, and a comparison with the 1991–2020 normal if you've saved the climate normals. It adds airport-measured rain and your phone's barometer when available, and can export a CSV to Download/Sun and Moon.
+
+**Things to know**
+- I changed one existing test: it checked the Weather tab's section chips, which now include "Log".
+- The calendar's golden and blue hours use fixed Sun heights (−4° to +6°, −6° to −4°), so they can differ slightly from the Sun tab's light-quality card.
+- The background job only fills the weather log while at least one weather notification is on. Otherwise the log updates when you open the Weather tab.
+- Three things on these tabs have no "?": the Moon rise/set time columns, the Moon banner and the colour-by-colour sunrise table.
+- To keep the Settings page under 250 lines, I moved its button handlers unchanged into `settings_page_actions.dart`.
+
+**To test on the phone**
+1. Settings → Calendar → Allow, then Sign in to Google, then "Add to calendar…" for 7 days. Check Google Calendar after a sync.
+2. Turn on auto-download, plug in on Wi-Fi, and check its "Last ran" line later.
+3. Tap "?" on a few cards (for example Aurora, Illumination, Map) and open Settings → Glossary.
+4. Weather tab: the WIND & FOG card and the Log chip.
+5. UV meter: tap a skin type and look at the vitamin D window under the table.
+6. Planets tab: COMING EVENTS (the first search takes a few seconds).
+7. Settings → Notifications: the new Strong gusts, Fog and Planet events switches.
+---
 Notifications are built for everything you listed, plus the three extras you picked: frost / freezing rain, eclipse visible here, and nearby earthquake. Each has its own switch in a new **Notifications** section in Settings, between Device permissions and Downloads. `flutter analyze` is clean, all 822 tests pass (30 of them new), and the debug APK builds. I haven't run it on a phone, so no notification, alarm or background check has fired on a real device yet. Nothing is committed.
 
 **When each one fires** (weather ones look at now and the next 2 hours):
